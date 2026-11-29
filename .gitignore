@@ -42,3 +42,7 @@ contracts/artifacts/
 contracts/typechain-types/
 contracts/coverage/
 contracts/deployments/*.local.json
+contracts/cache/
+contracts/cancun-demo/artifacts/
+contracts/cancun-demo/cache/
+contracts/cancun-demo/node_modules

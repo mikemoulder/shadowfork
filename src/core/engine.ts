@@ -128,7 +128,7 @@ export async function evaluateEvent(
         if (rule.threshold !== undefined) {
           const [w, f = ""] = rule.threshold.split(".");
           const thr = BigInt(w) * 10n ** BigInt(decimals) + BigInt((f + "0".repeat(decimals)).slice(0, decimals) || "0");
-          if (amount >= thr) push(`Large ${symbol} transfer: ${human}`, `${a.from} -> ${a.to} (threshold ${rule.threshold} ${symbol})`);
+          if (amount >= thr) push(`Large transfer: ${human} ${symbol}`, `${a.from} -> ${a.to} (threshold ${rule.threshold} ${symbol})`);
         } else if (rule.threshold_usd !== undefined && rule.price_feed) {
           const q = await ctx.price?.(rule.price_feed);
           if (!q) {
