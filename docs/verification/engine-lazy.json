@@ -1,0 +1,270 @@
+{
+  "ranAt": "2026-11-29T22:49:42.403Z",
+  "headBlock": 12267865,
+  "mode": "lazy",
+  "matched": 23,
+  "total": 25,
+  "framesCompared": 50,
+  "results": [
+    {
+      "hash": "0xad36af800e392f00a02d3ee763ea3438aa9435c4393fa0b59ecac90ec35b3e73",
+      "block": 12267779,
+      "frames": 2,
+      "ok": true,
+      "mismatches": [],
+      "ms": 3171,
+      "receiptGas": 1250000,
+      "ourCharged": 1250000
+    },
+    {
+      "hash": "0x0a9c62436065126d2f84009534e9a0ca1c5d4b425df72fa6d591c886473b3731",
+      "block": 12267760,
+      "frames": 2,
+      "ok": true,
+      "mismatches": [],
+      "ms": 6103,
+      "receiptGas": 200000,
+      "ourCharged": 200000
+    },
+    {
+      "hash": "0x58f1a0397c1a11ffec6e89de5452a5ad661ead2a622c34838a414d6f46ed6558",
+      "block": 12267759,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 2198,
+      "receiptGas": 75000,
+      "ourCharged": 75000
+    },
+    {
+      "hash": "0x94a9504e32968d79f452653663d03f74e95552e4dcf81381e800cc0d30f242dd",
+      "block": 12267745,
+      "frames": 2,
+      "ok": true,
+      "mismatches": [],
+      "ms": 6092,
+      "receiptGas": 200000,
+      "ourCharged": 200000
+    },
+    {
+      "hash": "0xd2dbe6166bcab3dcc63ac9580710a685035c4c68c764a4fde6832455f4d9bd50",
+      "block": 12267744,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 2209,
+      "receiptGas": 75000,
+      "ourCharged": 75000
+    },
+    {
+      "hash": "0x313a9e7d6888b21784af590f3a708c94d7e0dbefe8de0f3841dbeebb66adb9df",
+      "block": 12267735,
+      "frames": 2,
+      "ok": true,
+      "mismatches": [],
+      "ms": 6114,
+      "receiptGas": 200000,
+      "ourCharged": 200000
+    },
+    {
+      "hash": "0x8637577b8a63a074eafbe0f12fdc4920d5f3cab7b655bf55dd11d93eedb5d2d3",
+      "block": 12267733,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 2185,
+      "receiptGas": 75000,
+      "ourCharged": 75000
+    },
+    {
+      "hash": "0xdb03789fafd663f3cb02b1b2051980885a99181ca88877eafeb8344f484166ce",
+      "block": 12267675,
+      "frames": 1,
+      "ok": false,
+      "mismatches": [
+        "0 gasUsed 1733915 vs 1734465",
+        "0 output differs",
+        "0 error out of gas vs none",
+        "status reverted vs receipt 0x1",
+        "logs 0 vs receipt 1"
+      ],
+      "ms": 1673,
+      "receiptGas": 1925301,
+      "ourCharged": 1925301
+    },
+    {
+      "hash": "0x08fb95a07900eb0bc6f8d09657fa3e1e4a0eed6c53f7f470573e3f9ccae51dbe",
+      "block": 12267548,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 1697,
+      "receiptGas": 21000,
+      "ourCharged": 21000
+    },
+    {
+      "hash": "0x00b6f22ff6aba3b0770924b2b05705d3c990eb4349aa97804db1dce9e8b90756",
+      "block": 12267533,
+      "frames": 3,
+      "ok": true,
+      "mismatches": [],
+      "ms": 3703,
+      "receiptGas": 100000,
+      "ourCharged": 100000
+    },
+    {
+      "hash": "0x9d2d5a56482e0e82870b15d86c40757ce996fd14743cb70149059be5c1f8835a",
+      "block": 12267374,
+      "frames": 2,
+      "ok": true,
+      "mismatches": [],
+      "ms": 3644,
+      "receiptGas": 250000,
+      "ourCharged": 250000
+    },
+    {
+      "hash": "0x413f7950c13b28d3d3977225ca41ab3cd54ead4a2bce1e346654050664a97825",
+      "block": 12267004,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 2314,
+      "receiptGas": 39848,
+      "ourCharged": 39848
+    },
+    {
+      "hash": "0x26498e3da8756766d349177892b7323c612df39e7488cada093ebeed8f864e8a",
+      "block": 12266954,
+      "frames": 4,
+      "ok": true,
+      "mismatches": [],
+      "ms": 4106,
+      "receiptGas": 500000,
+      "ourCharged": 500000
+    },
+    {
+      "hash": "0x91c5cf0406735a2c60b28b4ecf7c20c1d929515364dc3575c625fd14866f5ac5",
+      "block": 12266953,
+      "frames": 5,
+      "ok": true,
+      "mismatches": [],
+      "ms": 3886,
+      "receiptGas": 122412,
+      "ourCharged": 122412
+    },
+    {
+      "hash": "0x09336728fbdf7c3ecb289be2ccf89307ab749885763d9584ecfca74f37ca8eea",
+      "block": 12266950,
+      "frames": 6,
+      "ok": true,
+      "mismatches": [],
+      "ms": 8546,
+      "receiptGas": 500000,
+      "ourCharged": 500000
+    },
+    {
+      "hash": "0x73407cbb6a302a49f87d6110ee98f465b05a95e6f536b64da4053b17f1e117b2",
+      "block": 12266852,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 2209,
+      "receiptGas": 52162,
+      "ourCharged": 52162
+    },
+    {
+      "hash": "0x41badd61f000171d6cd8db429697925608a3c8a9514c07142ce650c23dca72b6",
+      "block": 12266811,
+      "frames": 2,
+      "ok": true,
+      "mismatches": [],
+      "ms": 2377,
+      "receiptGas": 52068,
+      "ourCharged": 52068
+    },
+    {
+      "hash": "0xcf8296c4847f8c0dc77f5c91d55d8b92f4ac05fadbfdfe720003ae5f96ba5dda",
+      "block": 12266803,
+      "frames": 2,
+      "ok": true,
+      "mismatches": [],
+      "ms": 2091,
+      "receiptGas": 51206,
+      "ourCharged": 51206
+    },
+    {
+      "hash": "0xf4e11f3f34c4e8dafa89cee34ab3744e81532845807af9667e55e725e0a20a4c",
+      "block": 12266791,
+      "frames": 4,
+      "ok": false,
+      "mismatches": [
+        "0 gasUsed 2534878 vs 2533880",
+        "0.0 gasUsed 2423216 vs 2423074",
+        "charged gas 2556626 vs receipt 2555628"
+      ],
+      "ms": 3133,
+      "receiptGas": 2555628,
+      "ourCharged": 2556626
+    },
+    {
+      "hash": "0x62af4d36d526e32f985e46d6fa4462284ffe3ca1b6a2b8a66bb0a485c6d15ca1",
+      "block": 12266690,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 1523,
+      "receiptGas": 46032,
+      "ourCharged": 46032
+    },
+    {
+      "hash": "0x688f84a00cb6a872d8cd1345c320296dcbef46dbd58b708f9d130c2954d28f9d",
+      "block": 12266681,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 1522,
+      "receiptGas": 44910,
+      "ourCharged": 44910
+    },
+    {
+      "hash": "0xc7b751c39c8365293c4d2d0c6a48d6bb5f24482aab928eef0e8abc619e8f5268",
+      "block": 12266647,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 1335,
+      "receiptGas": 25000,
+      "ourCharged": 25000
+    },
+    {
+      "hash": "0x6f73eea7a3d875f7f7089a96b1d137a2888fdc68243148bcd158511d2f722993",
+      "block": 12266366,
+      "frames": 2,
+      "ok": true,
+      "mismatches": [],
+      "ms": 1700,
+      "receiptGas": 56557,
+      "ourCharged": 56557
+    },
+    {
+      "hash": "0x56041627d64285c47d2a9643d209ced9a63f31ab993b6d876b98a3ac4c49d365",
+      "block": 12266346,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 1332,
+      "receiptGas": 21000,
+      "ourCharged": 21000
+    },
+    {
+      "hash": "0x6ddf54510c4ac1dc73f7e862385ebc2a4d5ad6a9372cce53c192a35537e8fc53",
+      "block": 12266019,
+      "frames": 1,
+      "ok": true,
+      "mismatches": [],
+      "ms": 1344,
+      "receiptGas": 21000,
+      "ourCharged": 21000
+    }
+  ]
+}
