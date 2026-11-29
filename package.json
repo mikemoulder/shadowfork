@@ -20,7 +20,10 @@
     "test": "node --import tsx --test src/core/*.test.ts",
     "sentinel": "tsx src/cli/main.ts",
     "contracts:test": "npm --prefix contracts test",
-    "contracts:deploy:mainnet": "npm --prefix contracts run deploy:mainnet"
+    "contracts:deploy:mainnet": "npm --prefix contracts run deploy:mainnet",
+    "e2e:local": "tsx scripts/e2e-local.ts",
+    "keys": "tsx scripts/new-keys.ts",
+    "contracts:demo:mainnet": "npm --prefix contracts exec -- hardhat run scripts/demo-guard.cjs --network qieMainnet"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
