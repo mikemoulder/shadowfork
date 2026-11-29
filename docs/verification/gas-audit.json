@@ -1,0 +1,45 @@
+{
+  "blocks": [
+    12238210,
+    12268209
+  ],
+  "txs": 150,
+  "floorHits": 135,
+  "billedGas": "58561669",
+  "neededGas": "21401249",
+  "wastedPct": 63.45,
+  "feeWei": "118962575375174574",
+  "wasteWei": "84651961125000000",
+  "topSenders": [
+    {
+      "sender": "0xda554a5d1d61edd4ba9061d016cf125beaf24d30",
+      "txs": 30,
+      "wastedGas": "30487797",
+      "wastedWei": "76219492500000000"
+    },
+    {
+      "sender": "0xc111e7b1ce58bf342dcafd622d40949f0b3d3792",
+      "txs": 89,
+      "wastedGas": "4374681",
+      "wastedWei": "4921516125000000"
+    },
+    {
+      "sender": "0xb37b46f58cd7e384dbd051332eb0c6e110e3ed7c",
+      "txs": 9,
+      "wastedGas": "1730610",
+      "wastedWei": "2336323500000000"
+    },
+    {
+      "sender": "0x9a689036a798cf1a96e65c1911ce7b444c4e06a4",
+      "txs": 1,
+      "wastedGas": "381129",
+      "wastedWei": "952822500000000"
+    },
+    {
+      "sender": "0xff88d1fd6bef257d8e76c035b6229700b23167e1",
+      "txs": 4,
+      "wastedGas": "173528",
+      "wastedWei": "195219000000000"
+    }
+  ]
+}

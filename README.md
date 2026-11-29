@@ -62,7 +62,16 @@ Every recent transaction that touched the contract runs twice from the identical
 
 ## Gas audit
 
-`npx shadowfork gas-audit` re-executes recent mainnet transactions to measure what each one really needed, then compares that with what QIE billed. GAS_AUDIT_RESULT
+`npx shadowfork gas-audit` re-executes recent mainnet transactions to measure what each one really needed, then compares that with what QIE billed. Across the latest 150 transactions (blocks 12,238,210 to 12,268,209):
+
+| | |
+|---|---|
+| Transactions billed the half-limit floor instead of their real usage | **135 / 150 (90%)** |
+| Gas billed vs gas actually needed | 58,561,669 vs 21,401,249: **63% of billed gas paid for nothing** |
+| Share of all fees that was floor overpayment | **71%** |
+| Largest overpayer | the oracle updater `0xda55…4d30`: 30 transactions, each billed 1,250,000 gas for about 132,000 of work |
+
+QIE gas is cheap, so the absolute amounts are small today. The ratio is the point: every wallet and script on QIE that pads its gas limit pays for the padding. `shadowfork_simulate` returns the cheapest safe limit. Raw data: [docs/verification/gas-audit.json](docs/verification/gas-audit.json).
 
 ## Use it
 
