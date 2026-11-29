@@ -1,7 +1,7 @@
 // QIE network constants. Every value here was checked against docs.qie.digital and a live
 // eth_chainId call on 2026-11-29 (see recon/spike-log.md). Override with env vars.
 
-export type Network = "mainnet" | "testnet";
+export type Network = "mainnet" | "testnet" | "local";
 
 export interface ChainConfig {
   network: Network;
@@ -22,6 +22,18 @@ export function chainConfig(network: Network = (process.env.QIE_NETWORK as Netwo
   const envRpcs = [process.env.QIE_RPC_URL, ...(process.env.QIE_RPC_FALLBACKS?.split(",") ?? [])]
     .map((s) => s?.trim())
     .filter((s): s is string => !!s);
+  if (network === "local") {
+    // A local Hardhat/Anvil node, for end-to-end tests of the contracts + monitor loop.
+    return {
+      network,
+      chainId: Number(process.env.QIE_CHAIN_ID || 31337),
+      rpcUrls: envRpcs.length ? envRpcs : ["http://127.0.0.1:8545"],
+      explorer: "http://localhost",
+      nativeSymbol: "ETH",
+      maxLogRange: 10_000,
+      blockTimeSec: 1,
+    };
+  }
   if (network === "testnet") {
     return {
       network,
