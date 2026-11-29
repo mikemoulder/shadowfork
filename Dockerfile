@@ -15,6 +15,7 @@ COPY --from=build /app/web/dist ./web/dist
 COPY src ./src
 COPY policies ./policies
 COPY fixtures ./fixtures
+COPY docs/verification ./docs/verification
 COPY tsconfig.json ./
 EXPOSE 8787
 CMD ["npx", "tsx", "src/server/main.ts"]

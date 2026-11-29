@@ -1,5 +1,5 @@
 name: Shadowfork
-description: Gate QIE deployments. Fails the job when a build uses opcodes QIE mainnet rejects, or when a deployed contract has high-risk findings.
+description: Gate QIE deployments. Fails when a build uses opcodes QIE rejects, when a deployed contract has high-risk findings, or when an upgrade changes behaviour on real mainnet transactions.
 branding: { icon: shield, color: green }
 inputs:
   artifacts:
@@ -10,6 +10,18 @@ inputs:
     description: Space-separated deployed contract addresses to risk-scan
     required: false
     default: ""
+  regress-address:
+    description: Deployed contract to regression-test (for EIP-1967 proxies, the proxy address)
+    required: false
+    default: ""
+  regress-artifact:
+    description: Artifact JSON of the candidate build to replay against that contract's real history
+    required: false
+    default: ""
+  regress-limit:
+    description: Number of recent mainnet transactions to replay
+    required: false
+    default: "25"
   fail-on:
     description: Severity that fails the scan gate (critical, high, medium, low)
     required: false
@@ -37,3 +49,7 @@ runs:
         for a in ${{ inputs.scan }}; do
           node --import "${{ github.action_path }}/node_modules/tsx/dist/esm/index.mjs" "${{ github.action_path }}/src/cli/main.ts" scan "$a" --fail-on ${{ inputs.fail-on }} --network ${{ inputs.network }} --offline
         done
+    - name: Upgrade regression against real mainnet history
+      if: inputs.regress-address != '' && inputs.regress-artifact != ''
+      shell: bash
+      run: node --import "${{ github.action_path }}/node_modules/tsx/dist/esm/index.mjs" "${{ github.action_path }}/src/cli/main.ts" regress ${{ inputs.regress-address }} ${{ inputs.regress-artifact }} --limit ${{ inputs.regress-limit }} --fail --network ${{ inputs.network }}

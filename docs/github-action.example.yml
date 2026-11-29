@@ -12,3 +12,5 @@ jobs:
           artifacts: artifacts/contracts/Vault.sol/Vault.json
           scan: "0xYourDeployedContract"
           fail-on: high
+          regress-address: "0xYourDeployedContract"
+          regress-artifact: artifacts/contracts/Vault.sol/Vault.json
