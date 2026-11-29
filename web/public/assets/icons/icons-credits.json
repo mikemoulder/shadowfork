@@ -1,0 +1,62 @@
+[
+  {
+    "file": "ethers.svg",
+    "icon": "logos:ethers",
+    "name": "Ethers",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://ethers.io/"
+  },
+  {
+    "file": "github-actions.svg",
+    "icon": "logos:github-actions",
+    "name": "Github Actions",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://github.com/features/actions"
+  },
+  {
+    "file": "hardhat-icon.svg",
+    "icon": "logos:hardhat-icon",
+    "name": "Hardhat",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://hardhat.org/"
+  },
+  {
+    "file": "metamask-icon.svg",
+    "icon": "logos:metamask-icon",
+    "name": "Metamask",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://metamask.io/"
+  },
+  {
+    "file": "solidity.svg",
+    "icon": "logos:solidity",
+    "name": "Solidity",
+    "kind": "colour",
+    "source": "gilbarbara/logos@d6960edc1b7309d392c76e40d3a320df7f9ff85c",
+    "author": "Gil Barbara",
+    "licence": "CC0-1.0",
+    "url": "https://github.com/gilbarbara/logos",
+    "trademark": true,
+    "markUrl": "https://soliditylang.org/"
+  }
+]

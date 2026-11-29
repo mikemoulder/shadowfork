@@ -47,3 +47,9 @@ contracts/cancun-demo/artifacts/
 contracts/cancun-demo/cache/
 contracts/cancun-demo/node_modules
 web/dist/
+
+# design skill working files
+.taste-skill/
+
+# design checker output written beside the page
+web/public/.taste-skill/

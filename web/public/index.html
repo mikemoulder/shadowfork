@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shadowfork: transaction simulator and tracer for QIE developers</title>
+<meta name="description" content="Trace and simulate unsigned transactions on QIE mainnet with debug_traceCall and eth_simulateV1, and test contract upgrades against real history.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Shadowfork: transaction simulator and tracer for QIE developers">
+<meta property="og:description" content="debug_traceCall, eth_simulateV1 and upgrade regression for QIE, from a local EVM checked against the QIE node.">
+<meta property="og:image" content="share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#dfdedb">
+<!-- <link rel="canonical" href="https://[the hosted domain]/"> : add once the app is hosted -->
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #dfdedb; --p-surface: #d3d2ce; --p-ink: #26251e; --p-muted: #5a5850;
+  --p-accent: #2456d6; --p-accent-ink: #ffffff; --p-action: #2456d6; --p-action-ink: #ffffff;
+  --p-inv-bg: #26251e; --p-inv-surface: #313029; --p-inv-ink: #dfdedb; --p-inv-muted: #9e9d99;
+  --p-inv-accent: #dfdedb; --p-inv-accent-ink: #26251e; --p-inv-action: #dfdedb; --p-inv-action-ink: #26251e;
+  --font-display: "Onest", system-ui, sans-serif;
+  --font-text: "Onest", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/window/fragment.css">
+<link rel="stylesheet" href="assets/ui/code/fragment.css">
+<link rel="stylesheet" href="assets/ui/stat/fragment.css">
+<link rel="stylesheet" href="assets/ui/toggles/fragment.css">
+<link rel="stylesheet" href="assets/ui/notify/fragment.css">
+<link rel="stylesheet" href="assets/ui/terminal-run/fragment.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/counter-rolls/moment.js">
+<link rel="modulepreload" href="assets/moments/line-carries-colour/moment.js">
+<style>
+  /* page CSS: only inside visuals, and one --p-h per card group */
+
+  /* the product window in the hero and the app-frame: Shadowfork's own trace view, drawn as live HTML */
+  .sf { --sf-line: color-mix(in srgb, var(--u-ink, #1d1c18) 10%, transparent); font: 400 13px/1.45 var(--font-text); color: var(--u-ink, #1d1c18); }
+  .sf-win { background: var(--u-bg, #fff); border: 1px solid var(--u-border, rgb(0 0 0 / .1)); border-radius: var(--u-r, 8px); box-shadow: var(--u-shadow, 0 24px 60px -30px rgb(0 0 0 / .35)); overflow: hidden; }
+  .sf-win__bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-bottom: 1px solid var(--sf-line); color: var(--u-muted, #5f5d55); }
+  .sf-win__bar b { color: var(--u-ink, #1d1c18); font-weight: 500; }
+  .sf-win__bar .sp { flex: 1; }
+  .sf-win__body { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 360px; }
+  .sf-list { border-right: 1px solid var(--sf-line); padding: 10px 8px; display: grid; align-content: start; gap: 2px; }
+  .sf-list__q { margin: 0 6px 8px; padding: 6px 10px; border: 1px solid var(--sf-line); border-radius: 6px; color: var(--u-muted, #5f5d55); }
+  .sf-list__t { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 8px 10px; border-radius: 6px; }
+  .sf-list__t.is-on { background: color-mix(in srgb, var(--p-accent) 9%, transparent); }
+  .sf-list__t b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sf-list__t span { grid-column: 1 / -1; color: var(--u-muted, #5f5d55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sf-list__t time { color: var(--u-muted, #5f5d55); font-family: var(--font-mono); font-size: 12px; }
+  .sf-run { padding: 16px 18px; display: grid; gap: 12px; align-content: start; }
+  .sf-req { font: 400 12.5px/1.6 var(--font-mono); background: color-mix(in srgb, var(--u-ink, #1d1c18) 4%, transparent); border: 1px solid var(--sf-line); border-radius: 6px; padding: 10px 12px; white-space: pre; overflow: hidden; }
+  .sf-req .k { color: var(--p-accent); }
+  .sf-tool { display: flex; align-items: center; gap: 8px; color: var(--u-muted, #5f5d55); font-size: 13px; }
+  .sf-tool::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #2f9e6a; }
+  .sf-tree { font: 400 12.5px/1.75 var(--font-mono); }
+  .sf-tree div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; white-space: nowrap; }
+  .sf-tree div > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .sf-tree i { font-style: normal; color: var(--u-muted, #5f5d55); }
+  .sf-tree .fn { color: var(--p-accent); }
+  .sf-tree .g { color: var(--u-muted, #5f5d55); }
+  .sf-acts { display: flex; gap: 8px; }
+  .sf-acts span { padding: 5px 10px; border: 1px solid var(--sf-line); border-radius: 6px; font-weight: 500; }
+  .sf-acts span:first-child { background: var(--p-accent); border-color: var(--p-accent); color: #fff; }
+  .sf-delta { display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--font-mono); font-size: 12.5px; }
+  .sf-delta .up { color: #2f7d55; } .sf-delta .dn { color: #b4432f; }
+  @media (max-width: 639px) { .sf-win__body { grid-template-columns: 1fr; } .sf-list { display: none; } .sf-req { font-size: 11.5px; } }
+
+  /* app-frame (sections-library.md, app-frame) */
+  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+  .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+  @media (max-width: 1023px) {
+    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .app > .app__pane--list { max-height: 252px; }
+    .app > .app__pane--list::after { display: none; }
+    .app .ui-win__side { display: none; }
+    .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
+    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+  }
+  @media (max-width: 639px) {
+    .app.ui { grid-template-rows: minmax(0, 1fr); }
+    .app > .app__pane--list { display: none; }
+    .app > .app__pane + .app__pane { border-top: 0; }
+  }
+  .app .sf-open { padding: 18px 22px; display: grid; gap: 14px; align-content: start; }
+  .app .sf-open h4 { margin: 0; font: 500 15px/1.3 var(--font-text); }
+  .app .sf-open .sf-tree { font-size: 13px; }
+
+  #endpoint .panel { --p-h: 300px; }
+  @media (max-width: 1023px) { #endpoint .panel { --p-h: 240px; } }
+  @media (min-width: 640px) and (max-width: 1279px) { #how { --h: 2 } }
+  #verified .stats-row { margin-top: var(--s-7); }
+  #verified .frame--wide { margin-top: var(--s-7); }
+  #verified .sf-term { width: 100%; }
+  .sf-tools { padding: 4px 20px; }
+  @media (max-width: 639px) {
+    .sf-req { display: none; }
+    .sf-tree { font-size: 11px; }
+    .sf-tree div { grid-template-columns: minmax(0, 1fr); white-space: normal; }
+    .sf-tree div > span:first-child { white-space: normal; overflow: visible; }
+    #findings .frame--split { aspect-ratio: auto; height: 600px; }
+    .sf-tree .g { display: none; }
+    #endpoint .ui-code, #how .ui-code { width: 310px; }
+    #endpoint .ui-code__pre, #how .ui-code__pre { font-size: 10.5px; }
+    #verified .ui-term__n, #verified .ui-term__t, #verified .ui-term__dim { display: none; }
+    #findings .frame--split { height: 520px; }
+  }
+  #how .panel { --p-h: 336px; }
+  #regression .frame { --ratio: 80%; }
+  @media (max-width: 639px) { #endpoint .panel { --p-h: 180px; } #how .panel { --p-h: 220px; } }
+</style>
+</head>
+<body>
+<!-- type: software
+     deal: hero centred, nav nav-centre (nav-cards dealt again: no photographs for its cards), close close-type,
+     footer footer-columns, rhythm dark-band, buttons solid, mark stack, ground sand, effect gradient-mesh (hero window)
+     palette stone-blueprint (warm stone ground and a biro-blue accent: the paper-and-ink of a developer's notebook),
+     type onest (Onest + JetBrains Mono), radius sharp (developer tool)
+     moments: counter-rolls (#verified, its own statement section), line-carries-colour (#regression, the dark band) -->
+
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>Shadowfork</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#product">Tracer</a></div>
+      <div class="nav__item"><a class="nav__link" href="#endpoint">Endpoint</a></div>
+      <div class="nav__item"><a class="nav__link" href="#regression">Regression</a></div>
+      <div class="nav__item"><a class="nav__link" href="/docs/">Docs</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="/app/#/simulate">Try the simulator</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--centred" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text">
+      <div class="hero__c">
+        <a class="pill" href="#verified"><span>40 of 40 mainnet replays match</span><span class="muted">See the check</span></a>
+        <h1 id="hero-h">Transaction simulator for QIE</h1>
+        <p class="hero__lead">Shadowfork's own EVM runs on QIE mainnet state and answers debug_traceCall and eth_simulateV1, which QIE nodes refuse. Change one RPC URL.</p>
+        <div class="btn-row"><a class="btn btn--primary" href="/app/#/simulate">Try the simulator</a><a class="btn btn--secondary" href="/docs/">Read the docs</a></div>
+      </div>
+      <div class="hero__window" data-fx="gradient-mesh" data-fx-seed="7" role="img" aria-label="Shadowfork tracing an unsigned swap of 100 QIE for QUSDC on QIEDEX">
+        <div class="ly-piece sf sf-win ui" aria-hidden="true">
+          <div class="sf-win__bar"><span><b>debug_traceCall</b> · block 12,268,472</span><span class="sp"></span><span>QIE mainnet · 1990</span></div>
+          <div class="sf-win__body">
+            <div class="sf-list">
+              <div class="sf-list__q">Search calls</div>
+              <div class="sf-list__t is-on"><b>Swap 100 QIE for QUSDC</b><time>0.4s</time><span>QIEDEX router · unsigned</span></div>
+              <div class="sf-list__t"><b>Borrow 0.1 QUSDC</b><time>0.4s</time><span>CErc20 · reads QIE/USD</span></div>
+              <div class="sf-list__t"><b>Deploy TreasuryGuard</b><time>0.3s</time><span>1,113,259 gas · dry-run</span></div>
+            </div>
+            <div class="sf-run" data-ly-steps="900">
+              <div class="sf-req">{ <span class="k">method</span>: "debug_traceCall", <span class="k">from</span>: "0x…beef",
+  <span class="k">to</span>: QIEDEX router, <span class="k">value</span>: 100 QIE }</div>
+              <div class="sf-tool" data-step>Forked block 12,268,472 · 5 accounts and 10 slots read</div>
+              <div class="sf-tree" data-step>
+                <div><span>CALL <i>router</i>.<span class="fn">swapExactETHForTokens</span></span><span class="g">103,149</span></div>
+                <div><span>&nbsp;&nbsp;STATICCALL <i>QIEDEX-LP</i>.<span class="fn">getReserves</span></span><span class="g">2,517</span></div>
+                <div><span>&nbsp;&nbsp;CALL <i>WQIE</i>.<span class="fn">deposit</span> 100 QIE</span><span class="g">23,846</span></div>
+                <div><span>&nbsp;&nbsp;CALL <i>QIEDEX-LP</i>.<span class="fn">swap</span></span><span class="g">49,072</span></div>
+                <div><span>&nbsp;&nbsp;&nbsp;&nbsp;CALL <i>QUSDC</i>.<span class="fn">transfer</span> 16.72</span><span class="g">13,478</span></div>
+              </div>
+              <div class="sf-acts" data-step><span>Copy trace</span><span>Open in simulator</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="product" aria-labelledby="product-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 class="span-5" id="product-h">Every call of a transaction you have not sent</h2>
+        <div class="span-6 start-7 stack-4">
+          <p class="t-lead muted">Pick a call, and Shadowfork forks QIE at the latest block, runs it in its own EVM and returns the call tree, each token that moved and the gas QIE will bill.</p>
+          <a class="link" href="/docs/simulate.html">Read how simulation works</a>
+        </div>
+      </div>
+      <div class="ui app fill" role="img" aria-label="A list of simulated QIE transactions beside the open trace of a QIEDEX swap" data-ui-pause-host>
+        <div class="app__pane app__pane--list">
+          <div class="ui ui-panel ui-win" data-ui="window" data-open="Queued" data-work="Tracing" data-done="Traced">
+            <div class="ui-win__bar">
+              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="ui-win__crumb">Shadowfork <i>/</i> <b>Calls</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Search</span><span class="ui-kbd">/</span></span>
+            </div>
+            <div class="ui-win__body">
+              <nav class="ui-win__side" aria-hidden="true">
+                <span class="ui-win__nav is-on">Calls<em>12</em></span>
+                <span class="ui-win__nav">Replays<em>40</em></span>
+                <span class="ui-win__nav">Regressions<em>3</em></span>
+                <span class="ui-win__label">Contracts</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>QUSDC</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>WQIE</span>
+              </nav>
+              <div class="ui-win__main">
+                <div class="ui-win__cols" aria-hidden="true"><span>Call</span><span>Target</span><span>Status</span><span>Gas</span></div>
+                <ul class="ui-win__rows">
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">SW</span><span class="ui-win__who">swapExactETHForTokens</span><span class="ui-win__sub">QIEDEX router · 100 QIE</span><span class="ui-win__st is-done" data-st>Traced</span><span class="ui-win__age">103k</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">DP</span><span class="ui-win__who">deposit</span><span class="ui-win__sub">WQIE · 5 QIE</span><span class="ui-win__st" data-st>Queued</span><span class="ui-win__age">45k</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">TR</span><span class="ui-win__who">transfer</span><span class="ui-win__sub">QUSDC · 1.00 to 0x…cafe</span><span class="ui-win__st" data-st>Queued</span><span class="ui-win__age">23k</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">BR</span><span class="ui-win__who">borrow</span><span class="ui-win__sub">CErc20 · 0.1 QUSDC</span><span class="ui-win__st is-you" data-st>Stale price</span><span class="ui-win__age">314k</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">RG</span><span class="ui-win__who">regress QUSDC v2</span><span class="ui-win__sub">25 transactions replayed</span><span class="ui-win__st is-you" data-st>2 changes</span><span class="ui-win__age">40s</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">CR</span><span class="ui-win__who">create</span><span class="ui-win__sub">TreasuryGuard · dry-run</span><span class="ui-win__st is-done" data-st>Traced</span><span class="ui-win__age">1.1M</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">AP</span><span class="ui-win__who">approve</span><span class="ui-win__sub">QUSDC · router</span><span class="ui-win__st is-done" data-st>Traced</span><span class="ui-win__age">46k</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">LR</span><span class="ui-win__who">latestRoundData</span><span class="ui-win__sub">QIE Oracle BTC/USD</span><span class="ui-win__st is-done" data-st>Traced</span><span class="ui-win__age">12k</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">SY</span><span class="ui-win__who">sync</span><span class="ui-win__sub">QIEDEX-LP</span><span class="ui-win__st is-done" data-st>Traced</span><span class="ui-win__age">31k</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open">
+          <div class="ui ui-panel sf sf-open" aria-hidden="true">
+            <h4>swapExactETHForTokens · success on block 12,268,474</h4>
+            <div class="sf-tree">
+              <div><span>CALL <i>QIEDEX router</i>.<span class="fn">swapExactETHForTokens</span>(0, WQIE → QUSDC, 0x…beef)</span><span class="g">103,149</span></div>
+              <div><span>&nbsp;&nbsp;STATICCALL <i>QIEDEX-LP</i>.<span class="fn">getReserves</span>()</span><span class="g">2,517</span></div>
+              <div><span>&nbsp;&nbsp;CALL <i>WQIE</i>.<span class="fn">deposit</span>() value 100 QIE · Deposit</span><span class="g">23,846</span></div>
+              <div><span>&nbsp;&nbsp;CALL <i>WQIE</i>.<span class="fn">transfer</span>(QIEDEX-LP, 100e18) · Transfer</span><span class="g">7,893</span></div>
+              <div><span>&nbsp;&nbsp;CALL <i>QIEDEX-LP</i>.<span class="fn">swap</span>(0, 16.72 QUSDC out, 0x…beef)</span><span class="g">49,072</span></div>
+              <div><span>&nbsp;&nbsp;&nbsp;&nbsp;CALL <i>QUSDC</i>.<span class="fn">transfer</span>(0x…beef, 16.72 QUSDC) · Transfer</span><span class="g">13,478</span></div>
+              <div><span>&nbsp;&nbsp;&nbsp;&nbsp;STATICCALL <i>WQIE</i>.<span class="fn">balanceOf</span>(QIEDEX-LP)</span><span class="g">446</span></div>
+              <div><span>&nbsp;&nbsp;&nbsp;&nbsp;STATICCALL <i>QUSDC</i>.<span class="fn">balanceOf</span>(QIEDEX-LP)</span><span class="g">886</span></div>
+            </div>
+            <h4>Asset changes</h4>
+            <div class="sf-delta"><span class="dn">0x…beef −100 QIEV3</span><span class="up">0x…beef +16.72 QUSDC</span><span class="up">QIEDEX-LP +100 WQIE</span><span class="dn">QIEDEX-LP −16.72 QUSDC</span></div>
+            <h4>Gas QIE will bill</h4>
+            <div class="sf-tree">
+              <div><span>gas used</span><span class="g">102,937</span></div>
+              <div><span>billed at a 500,000 limit (half the limit)</span><span class="g">250,000</span></div>
+              <div><span>billed at the suggested 128,672 limit</span><span class="g">102,937</span></div>
+            </div>
+            <h4>State diff</h4>
+            <div class="sf-tree">
+              <div><span>QIEDEX-LP slot 0x08 reserves</span><span class="g">0x6b0c…ff1 → 0x6b0c…3ff1</span></div>
+              <div><span>QUSDC balance of 0x…beef</span><span class="g">0 → 16,719,396</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section g2" id="endpoint" aria-labelledby="endpoint-h">
+    <div class="wrap">
+      <div class="group">
+        <div class="section-head">
+          <h2 id="endpoint-h">What the endpoint adds to QIE RPC. <span class="muted">Every other call goes straight to QIE.</span></h2>
+        </div>
+        <div class="grid">
+<article class="card card--row card--open span-6">
+          <h3>Traces unsigned transactions</h3>
+          <p>debug_traceCall returns the geth call tree, with logs per frame and a true state diff.</p>
+          <div class="panel" data-fx="gradient-mesh" data-fx-seed="21">
+            <div class="stage stage--fade-br"><div class="at-corner" style="--ax: 40px; --ay: 48px">
+              <div class="ui ui-panel ui-code" data-ui="code">
+                <div class="ui-code__tabs">
+                  <span class="ui-code__tab is-on"><i class="ui-code__lang">TS</i>trace.ts</span>
+                  <span class="ui-code__tab"><i class="ui-code__lang">TS</i>client.ts</span>
+                  <span class="ui-spacer"></span>
+                  <span class="ui-chip ui-chip--plain ui-code__chip" data-code-chip>1 change</span>
+                </div>
+                <pre class="ui-code__pre"><code><span class="ui-code__ln" data-n="1"><span class="k">const</span> qie = <span class="f">createPublicClient</span>({</span>
+<span class="ui-code__ln is-mark" data-n="2">  transport: <span class="f">http</span>(<span class="s">"localhost:8545"</span>),</span>
+<span class="ui-code__ln" data-n="3">})</span>
+<span class="ui-code__ln" data-n="4"><span class="k">const</span> tree = <span class="k">await</span> qie.<span class="f">request</span>({</span>
+<span class="ui-code__ln" data-n="5" data-note="Refused by QIE's node.">  method: <span class="s">"debug_traceCall"</span>,</span>
+<span class="ui-code__ln" data-n="6">  params: [tx, <span class="s">"latest"</span>],</span>
+<span class="ui-code__ln" data-n="7">})</span></code></pre>
+                <div class="ui-code__hint" data-code-hint><span class="ui-dot"></span><span data-code-text>Changed: the RPC URL. Nothing else.</span></div>
+              </div>
+            </div></div>
+          </div>
+        </article>
+<article class="card card--row card--open span-6">
+          <h3>Simulates a block of transactions</h3>
+          <p>eth_simulateV1 chains calls and blocks, with balance and code overrides.</p>
+          <div class="panel" data-fx="gradient-mesh" data-fx-seed="45">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max: 380px; --ax: 24px; --ay: 40px">
+              <div class="ui ui-panel ui-toggles" data-ui="toggles">
+                <div class="ui-head"><div class="ui-title">Simulated block 12,268,473</div><span class="ui-spacer"></span><div class="ui-meta" data-tg-count>3 calls</div></div>
+                <ul class="ui-toggles__list">
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Deposit 5 QIE into WQIE</span><span class="ui-tg__sub">44,910 gas · 1 log</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Deposit 5 QIE into WQIE"><i></i></button></li>
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Transfer 2 WQIE</span><span class="ui-tg__sub">51,209 gas · 1 log</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Transfer 2 WQIE"><i></i></button></li>
+                  <li class="ui-tg"><span class="ui-tg__text"><span class="ui-tg__label">Read the WQIE balance</span><span class="ui-tg__sub">returns 3 WQIE</span></span><button class="ui-switch is-on" type="button" role="switch" aria-checked="true" aria-label="Read the WQIE balance"><i></i></button></li>
+                </ul>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        </div>
+      </div>
+      <div class="grid">
+<article class="card card--row card--open span-6">
+          <h3>Bills gas the way QIE does</h3>
+          <p>QIE charges at least half the gas limit; the reply names a cheaper limit.</p>
+          <div class="panel" data-fx="gradient-mesh" data-fx-seed="33">
+            <div class="stage stage--fade-b"><div class="at-corner" style="--ax: 24px; --ay: 40px">
+              <div class="ui ui-panel ui-stat" data-ui="stat" data-from="250000" data-to="102937" data-suffix="">
+                <div class="ui-stat__head">
+                  <div class="ui-stat__top"><span class="ui-stat__label">Gas QIE bills for this swap</span><span class="ui-stat__range">limit 128,672</span></div>
+                  <div class="ui-stat__line"><span class="ui-stat__num" data-stat-num>102,937</span><span class="ui-stat__sub">was 250,000 at a 500,000 limit</span></div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </article>
+<article class="card card--row card--open span-6">
+          <h3>Flags stale price reads</h3>
+          <p>Every oracle read inside a call is listed with the price's age at that block.</p>
+          <div class="panel" data-fx="gradient-mesh" data-fx-seed="69">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max: 380px; --ax: 24px; --ay: calc(100% - 180px); --ay-sm: calc(100% - 180px)">
+              <div class="ui ui-notify" data-ui="notify">
+                <ul class="ui-notify__list" data-notify-list>
+                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M8 4v5M8 11.5v.5"/></svg></span><span class="ui-note__text"><span class="ui-note__title">QIE/USD read 28.7 hours old<time>block 12,261,308</time></span><span class="ui-note__body">The calling contract accepted it</span></span></li>
+                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">BTC/USD read 9 minutes old<time>fresh</time></span><span class="ui-note__body">Within its usual 40 minute cycle</span></span></li>
+                  <li class="ui-note"><span class="ui-note__ico"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg></span><span class="ui-note__text"><span class="ui-note__title">ETH/USD read 11 minutes old<time>fresh</time></span><span class="ui-note__body">Within its usual 32 minute cycle</span></span></li>
+                </ul>
+              </div>
+            </div></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="verified" aria-labelledby="verified-h">
+    <div class="wrap">
+      <div class="grid">
+        <h2 class="span-5" id="verified-h">Checked against the QIE node, call by call</h2>
+        <div class="span-6 start-7 stack-4">
+          <p class="t-lead">Shadowfork re-executes recent mainnet transactions on its own and compares every call frame with debug_traceTransaction: type, target, input, output, error, value and gas.</p>
+          <a class="link" href="/docs/verification.html">Read the verification method</a>
+        </div>
+      </div>
+      <div class="grid stats-row" data-moment="counter-rolls">
+        <div class="span-3"><p class="t-stat">40</p><p class="t-small muted">of 40 mainnet transactions re-executed identically</p></div>
+        <div class="span-3"><p class="t-stat">89</p><p class="t-small muted">call frames compared field by field</p></div>
+        <div class="span-3"><p class="t-stat">25</p><p class="t-small muted">engine tests on recorded mainnet responses</p></div>
+        <div class="span-3"><p class="t-stat">135</p><p class="t-small muted">of 150 recent transactions billed the half-limit floor</p></div>
+      </div>
+      <div class="frame frame--wide fill" role="img" aria-label="Terminal output of npx shadowfork verify: every replayed transaction matches the node">
+        <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max: 1232px; --ax: 24px; --ay: 24px">
+          <div class="ui ui-panel ui-term sf-term" aria-hidden="true">
+            <div class="ui-term__head"><span class="ui-dots"><i></i><i></i><i></i></span><span class="ui-term__title">shadowfork</span><span class="ui-meta">zsh</span><span class="ui-spacer"></span></div>
+            <div class="ui-term__screen"><div class="ui-term__track">
+              <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~/shadowfork</span><span class="ui-term__sig">$</span><span class="ui-term__typed">npx shadowfork verify</span></div>
+              <div class="ui-term__ln ui-term__log"><svg class="ui-term__tick" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">MATCH 0x031825e692c0 block 12,268,210</span><span class="ui-term__n">2 frames</span><span class="ui-term__t">2.7s</span></div>
+              <div class="ui-term__ln ui-term__log"><svg class="ui-term__tick" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">MATCH 0xf4e11f3f34c4 block 12,266,791 factory</span><span class="ui-term__n">4 frames</span><span class="ui-term__t">3.1s</span></div>
+              <div class="ui-term__ln ui-term__log"><svg class="ui-term__tick" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">MATCH 0xee6ee0b21282 block 12,264,855 swap</span><span class="ui-term__n">7 frames</span><span class="ui-term__t">2.2s</span></div>
+              <div class="ui-term__ln ui-term__done"><span class="ui-term__ok"><svg viewBox="0 0 16 16"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>40 of 40 identical to the QIE node</b><span class="ui-term__dim">89 call frames</span></div>
+            </div></div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="findings" style="--hm: 2" aria-labelledby="findings-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <h2 id="findings-h">How QIE differs from the EVM tools expect</h2>
+          <ul class="rows rows--spec">
+            <li><span class="rows__name">EVM rules</span><span class="rows__value">Paris and PUSH0 only</span></li>
+            <li><span class="rows__name">Gas billed</span><span class="rows__value">At least half the gas limit</span></li>
+            <li><span class="rows__name">Tracer config</span><span class="rows__value">A JSON string; withLog and diffMode ignored</span></li>
+            <li><span class="rows__name">Sender prestate</span><span class="rows__value">Reported before fees, nonce one low</span></li>
+            <li><span class="rows__name">eth_getLogs</span><span class="rows__value">10,000 blocks a call</span></li>
+          </ul>
+          <a class="link" href="/docs/qie-rules.html">Read the QIE rules</a>
+        </div>
+        <div class="frame frame--split span-6 start-7" role="img" aria-label="Terminal output of npx shadowfork probe against QIE mainnet">
+          <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max: 560px; --ax: 40px; --ay: 48px">
+            <div class="ui ui-panel ui-term" aria-hidden="true">
+              <div class="ui-term__head"><span class="ui-dots"><i></i><i></i><i></i></span><span class="ui-term__title">shadowfork</span><span class="ui-meta">zsh</span><span class="ui-spacer"></span></div>
+              <div class="ui-term__screen"><div class="ui-term__track">
+                <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~/shadowfork</span><span class="ui-term__sig">$</span><span class="ui-term__typed">npx shadowfork probe</span></div>
+                <div class="ui-term__ln ui-term__log"><svg class="ui-term__tick" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">debug_traceTransaction</span><span class="ui-term__n">served</span></div>
+                <div class="ui-term__ln ui-term__log"><span class="ui-term__path">&nbsp;&nbsp;&nbsp;debug_traceCall</span><span class="ui-term__n">-32601</span></div>
+                <div class="ui-term__ln ui-term__log"><span class="ui-term__path">&nbsp;&nbsp;&nbsp;eth_getLogs, 10,002 blocks</span><span class="ui-term__n">refused</span></div>
+                <div class="ui-term__ln ui-term__log"><svg class="ui-term__tick" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">eth_call 1M blocks back</span><span class="ui-term__n">served</span></div>
+                <div class="ui-term__ln ui-term__log"><svg class="ui-term__tick" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">PUSH0</span><span class="ui-term__n">runs</span></div>
+                <div class="ui-term__ln ui-term__log"><span class="ui-term__path">&nbsp;&nbsp;&nbsp;TSTORE, TLOAD</span><span class="ui-term__n">invalid opcode</span></div>
+                <div class="ui-term__ln ui-term__log"><span class="ui-term__path">&nbsp;&nbsp;&nbsp;MCOPY</span><span class="ui-term__n">invalid opcode</span></div>
+                <div class="ui-term__ln ui-term__log"><span class="ui-term__path">&nbsp;&nbsp;&nbsp;BALANCE(COINBASE)</span><span class="ui-term__n">2,606 gas, cold</span></div>
+                <div class="ui-term__ln ui-term__log"><span class="ui-term__path">&nbsp;&nbsp;&nbsp;initcode of 50,000 bytes</span><span class="ui-term__n">accepted</span></div>
+              </div></div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="regression" data-moment="line-carries-colour" data-moment-opts='{"from": "base"}' aria-labelledby="regression-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <h2 id="regression-h">Upgrade tests on real history</h2>
+          <p class="t-lead">Point Shadowfork at a deployed contract and your new build. Each recent transaction runs twice from the same state, and any change in result, events or storage is listed.</p>
+          <div class="stack-2">
+            <p>A QUSDC build with a changed transferFrom broke a real QIEDEX swap.</p>
+            <p>Gas-limit failures are listed apart from behaviour changes.</p>
+            <p>EIP-1967 proxies are tested by swapping the implementation.</p>
+          </div>
+          <a class="link" href="/docs/regression.html">Read how regression works</a>
+        </div>
+        <div class="frame frame--split span-6 start-7">
+          <div class="stage stage--fade-br"><div class="at-corner to-edge" style="--ax: 56px; --ay: 56px">
+            <div class="ui ui-panel ui-win" data-ui="window" data-open="Queued" data-work="Replaying" data-done="Identical">
+              <div class="ui-win__bar">
+                <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="ui-win__crumb">QUSDC <i>/</i> <b>v2 against 25 transactions</b></span>
+                <span class="ui-spacer"></span>
+              </div>
+              <div class="ui-win__body">
+                <div class="ui-win__main">
+                  <ul class="ui-win__rows">
+                    <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">TR</span><span class="ui-win__who">transfer</span><span class="ui-win__sub">0x73407c…e117b2</span><span class="ui-win__st is-done" data-st>Identical</span><span class="ui-win__age">52k</span></li>
+                    <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">SW</span><span class="ui-win__who">swapExactTokensForTokens</span><span class="ui-win__sub">0xe53a38…7d5862</span><span class="ui-win__st is-you" data-st>Now reverts</span><span class="ui-win__age">0</span></li>
+                    <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">AP</span><span class="ui-win__who">approve</span><span class="ui-win__sub">0x337ca1…6bc19b</span><span class="ui-win__st" data-st>Queued</span><span class="ui-win__age">46k</span></li>
+                    <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="4">RB</span><span class="ui-win__who">repayBorrow</span><span class="ui-win__sub">0xdcb516…04a85a</span><span class="ui-win__st" data-st>Queued</span><span class="ui-win__age">133k</span></li>
+                    <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="5">BO</span><span class="ui-win__who">borrow</span><span class="ui-win__sub">0x1eeb84…e57e2f</span><span class="ui-win__st" data-st>Queued</span><span class="ui-win__age">335k</span></li>
+                    <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="1">SE</span><span class="ui-win__who">swapExactETHForTokens</span><span class="ui-win__sub">0xce3f17…ee1da4</span><span class="ui-win__st" data-st>Queued</span><span class="ui-win__age">103k</span></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how" style="--hm: 2" aria-labelledby="how-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="how-h">Shadowfork in your workflow, in 3 steps</h2>
+      </div>
+      <div class="grid">
+        <article class="card card--row card--open span-4">
+          <span class="step-num">1</span>
+          <h3>Run the simulator locally</h3>
+          <p>No keys: it reads QIE's public archive nodes and fails over across five of them.</p>
+          <div class="panel">
+            <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max: 380px; --ax: 24px; --ay: 32px" data-ui-loop>
+              <div class="ui ui-panel ui-term" data-ui="terminal-run">
+                <div class="ui-term__head"><span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ui-term__title">my-dapp</span><span class="ui-meta">zsh</span><span class="ui-spacer"></span></div>
+                <div class="ui-term__screen" data-term-screen>
+                  <div class="ui-term__track" data-term-track>
+                    <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~/<span class="ui-term__up">code/</span>my-dapp</span><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>npx shadowfork verify</span></div>
+                    <div class="ui-term__ln ui-term__meter" data-term-out data-term-meter><span class="ui-term__bar" style="--p:1"><i></i></span><span class="ui-term__count" data-term-count>3 of 3 txs</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">0xee6ee0b2 swap</span><span class="ui-term__n">7 frames</span><span class="ui-term__t">match</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">0xf4e11f3f factory</span><span class="ui-term__n">4 frames</span><span class="ui-term__t">match</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">0x29d1f555 oracle</span><span class="ui-term__n">2 frames</span><span class="ui-term__t">match</span></div>
+                    <div class="ui-term__ln ui-term__done" data-term-out data-term-done><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>3 of 3 identical</b><span class="ui-term__dim">to the QIE node</span></div>
+                    <div class="ui-term__ln ui-term__cmd" data-term-next><span class="ui-term__cwd">~/<span class="ui-term__up">code/</span>my-dapp</span><span class="ui-term__sig">$</span><span class="ui-term__typed"></span><i class="ui-term__caret" aria-hidden="true"></i></div>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--row card--open span-4">
+          <span class="step-num">2</span>
+          <h3>Point your tools at the simulator</h3>
+          <p>Hardhat, Foundry, viem or a wallet: change the RPC URL to localhost:8545.</p>
+          <div class="panel">
+            <div class="stage stage--fade-br"><div class="at-corner" style="--ax: 24px; --ay: 32px">
+              <div class="ui ui-panel ui-code" data-ui="code">
+                <div class="ui-code__tabs"><span class="ui-code__tab is-on"><i class="ui-code__lang">JS</i>hardhat.config.js</span><span class="ui-spacer"></span></div>
+                <pre class="ui-code__pre"><code><span class="ui-code__ln" data-n="1"><span class="f">require</span>(<span class="s">"hardhat-shadowfork"</span>)</span>
+<span class="ui-code__ln" data-n="2">module.exports = {</span>
+<span class="ui-code__ln is-mark" data-n="3">  shadowfork: { rpc: <span class="s">"localhost:8545"</span> },</span>
+<span class="ui-code__ln" data-n="4">}</span></code></pre>
+              </div>
+            </div></div>
+          </div>
+        </article>
+        <article class="card card--row card--open span-4">
+          <span class="step-num">3</span>
+          <h3>Gate the upgrade in CI with the simulator</h3>
+          <p>shadowfork regress exits with code 1 when a real transaction would behave differently.</p>
+          <div class="panel">
+            <div class="stage stage--fade-br"><div class="at-corner" style="--ax: 24px; --ay: 32px">
+              <div class="ui ui-panel ui-code" data-ui="code">
+                <div class="ui-code__tabs"><span class="ui-code__tab is-on"><i class="ui-code__lang">YML</i>qie-gate.yml</span><span class="ui-spacer"></span></div>
+                <pre class="ui-code__pre"><code><span class="ui-code__ln" data-n="1">- uses: shadowfork-qie@main</span>
+<span class="ui-code__ln" data-n="2">  with:</span>
+<span class="ui-code__ln is-mark" data-n="3">    regress-address: <span class="s">"0x3f43…5da5"</span></span>
+<span class="ui-code__ln" data-n="4">    regress-artifact: QUSDC.json</span></code></pre>
+              </div>
+            </div></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" style="--hm: 2" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="grid fill">
+        <div class="span-5 stack-4">
+          <h2 id="faq-h">Questions</h2>
+          <p class="t-lead muted">What developers ask before they point a wallet or a test suite at it.</p>
+          <div class="ui ui-panel sf-tools" role="list" aria-label="Tools Shadowfork works with">
+            <div class="ic-row" role="listitem"><img class="ic ic-40 ic-land" src="assets/icons/hardhat-icon.svg" alt="Hardhat" width="40" height="28"><span class="ic-row__main"><span class="ic-row__title">Hardhat</span><span class="ic-row__meta">shadowfork:preflight and shadowfork:regress tasks</span></span></div>
+            <div class="ic-row" role="listitem"><img class="ic ic-40 ic-land" src="assets/icons/ethers.svg" alt="Ethers" width="40" height="25"><span class="ic-row__main"><span class="ic-row__title">ethers and viem</span><span class="ic-row__meta">Any JSON-RPC client, by URL</span></span></div>
+            <div class="ic-row" role="listitem"><img class="ic ic-40" src="assets/icons/metamask-icon.svg" alt="MetaMask" width="40" height="38"><span class="ic-row__main"><span class="ic-row__title">MetaMask</span><span class="ic-row__meta">As a custom network RPC for chain 1990</span></span></div>
+            <div class="ic-row" role="listitem"><img class="ic ic-40" src="assets/icons/github-actions.svg" alt="GitHub Actions" width="40" height="40"><span class="ic-row__main"><span class="ic-row__title">GitHub Actions</span><span class="ic-row__meta">Preflight, scan and regression as a CI gate</span></span></div>
+          </div>
+        </div>
+        <div class="faq span-6 start-7">
+          <div class="faq__item"><h3>Does it send my transactions?</h3><p>No. Simulation and tracing run in a local EVM. Calls Shadowfork does not answer itself are passed to QIE unchanged.</p></div>
+          <div class="faq__item"><h3>Do I need an API key?</h3><p>No. It reads QIE's public archive RPCs, with failover across rpc1 to rpc5.</p></div>
+          <div class="faq__item"><h3>How do I know it matches QIE?</h3><p>Run npx shadowfork verify. It replays recent mainnet transactions and diffs every call frame against the node.</p></div>
+          <div class="faq__item"><h3>What does it not cover?</h3><p>Cosmos-side state such as staking and IBC, which the EVM cannot see. A cold call takes 2 to 5 seconds of archive reads.</p></div>
+          <div class="faq__item"><h3>Can I run it myself?</h3><p>Yes. It is one Node process, MIT licensed, with a Dockerfile in the repository.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Trace your next call before you sign it</h2>
+        <p>Free, open source and MIT licensed. It runs on public QIE nodes.</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="/app/#/simulate">Try the simulator<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="stack" aria-hidden="true"></span>Shadowfork</a>
+          <p class="footer__lede">A QIE mainnet fork in your process.</p>
+        </div>
+        <div class="span-2 footer__col"><h3>Tracer</h3><ul><li><a href="/app/#/replay">Replay a transaction</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Endpoint</h3><ul><li><a href="/docs/rpc.html">JSON-RPC methods</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Regression</h3><ul><li><a href="/app/#/regress">Run a regression</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Docs</h3><ul><li><a href="/docs/qie-rules.html">QIE rules</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Shadowfork &nbsp; MIT licence &nbsp; Product names and logos are trademarks of their owners</span>
+        <div class="socials"></div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+</body>
+</html>
