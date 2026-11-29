@@ -112,6 +112,8 @@ export interface ScanReport {
   ownerKind?: "eoa" | "contract" | "renounced";
   paused?: boolean;
   token?: { symbol?: string; name?: string; decimals?: number; totalSupply?: string };
+  /** AccessControl: roles granted in the deployment window that are still held (hasRole verified). */
+  roles?: { deploymentBlock: number; holders: { role: string; roleId: string; account: string; kind: "eoa" | "contract"; grantTx: string }[] };
   selectors: { selector: string; signature?: string; privileged: boolean; why?: string }[];
   dangerousOpcodes: Record<string, number>;
   findings: Finding[];

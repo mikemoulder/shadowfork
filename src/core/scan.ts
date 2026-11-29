@@ -2,7 +2,8 @@
 // it covers contracts with no verified source. Each finding cites the slot, call, selector or
 // opcode it came from. It flags centralization and upgrade risk; it is not a full audit.
 
-import { getAddress } from "viem";
+import { decodeFunctionResult, encodeFunctionData, getAddress, parseAbi, toEventSelector, toFunctionSelector } from "viem";
+import { ROLE_NAMES } from "./abi.ts";
 import { PRIVILEGED_SELECTORS, SLOTS, labelFor } from "./abi.ts";
 import { profile } from "./bytecode.ts";
 import type { QieRpc } from "./rpc.ts";
@@ -117,6 +118,28 @@ export async function scanContract(rpc: QieRpc, address: string, opts: { block?:
     add("low", `Exposes ${p.signature}`, p.why!, [{ kind: "selector", address: implementation ?? addr, selector: p.selector, signature: p.signature! }]);
   }
 
+  // ── Role-based access control: who holds which role right now ──
+  let roles: ScanReport["roles"];
+  const hasRoleSel = toFunctionSelector("function hasRole(bytes32,address)");
+  if (logic.selectors.includes(hasRoleSel)) {
+    roles = await roleHolders(rpc, addr, block).catch(() => undefined);
+    for (const r of roles?.holders ?? []) {
+      if (r.kind !== "eoa") continue;
+      const isAdmin = r.role === "DEFAULT_ADMIN_ROLE";
+      const powerful = isAdmin || /MINTER|UPGRADER|PAUSER|BURNER/.test(r.role);
+      if (!powerful) continue;
+      add(
+        isAdmin || (r.role === "MINTER_ROLE" && privileged.some((p) => p.signature?.startsWith("mint"))) ? "high" : "medium",
+        `${r.role} held by a single key`,
+        `${r.account} (an EOA) currently holds ${r.role}${isAdmin ? ", so it can grant every other role" : ""}. Confirmed with hasRole() at block ${block}; granted in deployment window starting block ${roles!.deploymentBlock}.`,
+        [
+          { kind: "call", address: addr, fn: `hasRole(${r.role}, ${r.account})`, block, result: "true" },
+          ...(r.grantTx ? [{ kind: "tx" as const, hash: r.grantTx }] : []),
+        ],
+      );
+    }
+  }
+
   // ── Dangerous opcodes in the logic ──
   const dangerousOpcodes: Record<string, number> = {};
   for (const [op, pcs] of Object.entries(logic.opcodes)) dangerousOpcodes[op] = pcs.length;
@@ -151,6 +174,7 @@ export async function scanContract(rpc: QieRpc, address: string, opts: { block?:
     ownerKind,
     paused,
     token,
+    roles,
     selectors,
     dangerousOpcodes,
     findings,
@@ -160,3 +184,42 @@ export async function scanContract(rpc: QieRpc, address: string, opts: { block?:
 }
 
 export { ZERO_WORD };
+
+/** Binary-search the first block where `address` has code. Needs archive state (QIE public RPCs have it). */
+export async function deploymentBlock(rpc: QieRpc, address: string, head: number): Promise<number | null> {
+  if ((await rpc.getCode(address, head)) === "0x") return null;
+  let lo = 0;
+  let hi = head;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    const code = await rpc.getCode(address, mid).catch(() => "0x");
+    if (code !== "0x") hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+const ROLE_GRANTED = toEventSelector("event RoleGranted(bytes32 indexed role, address indexed account, address indexed sender)");
+const HAS_ROLE = parseAbi(["function hasRole(bytes32 role, address account) view returns (bool)"]);
+
+/** Roles granted in the deployment window, filtered to those still held now (verified with hasRole). */
+async function roleHolders(rpc: QieRpc, address: string, block: number) {
+  const dep = await deploymentBlock(rpc, address, block);
+  if (dep === null) return undefined;
+  const logs = await rpc.getLogs({ address, topics: [ROLE_GRANTED], fromBlock: dep, toBlock: Math.min(block, dep + rpc.config.maxLogRange - 1) });
+  const seen = new Map<string, { role: string; roleId: string; account: string; grantTx: string }>();
+  for (const l of logs) {
+    const roleId = l.topics[1];
+    const account = getAddress("0x" + l.topics[2].slice(-40));
+    seen.set(`${roleId}:${account}`, { roleId, role: ROLE_NAMES[roleId] ?? roleId.slice(0, 10), account, grantTx: l.transactionHash });
+  }
+  const holders = [];
+  for (const h of seen.values()) {
+    const data = encodeFunctionData({ abi: HAS_ROLE, functionName: "hasRole", args: [h.roleId as `0x${string}`, h.account as `0x${string}`] });
+    const held = decodeFunctionResult({ abi: HAS_ROLE, functionName: "hasRole", data: (await rpc.ethCall(address, data, block)) as `0x${string}` });
+    if (!held) continue;
+    const kind: "eoa" | "contract" = (await rpc.getCode(h.account, block)) === "0x" ? "eoa" : "contract";
+    holders.push({ ...h, kind });
+  }
+  return { deploymentBlock: dep, holders };
+}

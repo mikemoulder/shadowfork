@@ -62,9 +62,27 @@ function Report({ s }: { s: ScanReport }) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <Panel className="lg:col-span-3" title={`Findings (${s.findings.length})`}>
-          <Findings items={s.findings} empty="No centralization, upgrade or dangerous-opcode risks found." />
-        </Panel>
+        <div className="space-y-6 lg:col-span-3">
+          <Panel title={`Findings (${s.findings.length})`}>
+            <Findings items={s.findings} empty="No centralization, upgrade or dangerous-opcode risks found." />
+          </Panel>
+          {s.roles && (
+            <Panel title="Current role holders" right={`deployed at block ${s.roles.deploymentBlock.toLocaleString("en-US")} (archive binary search)`}>
+              {!s.roles.holders.length ? <p className="text-sm text-muted">No roles from the deployment window are still held.</p> : (
+                <ul className="space-y-2 text-sm">
+                  {s.roles.holders.map((h) => (
+                    <li key={h.roleId + h.account} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="mono text-med">{h.role}</span>
+                      <Addr a={h.account} />
+                      <span className={`text-xs ${h.kind === "eoa" ? "text-high" : "text-ok"}`}>{h.kind === "eoa" ? "single key (EOA)" : "contract"}</span>
+                      <span className="text-xs text-faint">hasRole() verified</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
+        </div>
         <Panel className="lg:col-span-2" title={`Dispatcher selectors (${s.selectors.length})`} right="from PUSH4/EQ in bytecode" pad={false}>
           <ul className="scroll-thin max-h-[440px] divide-y divide-line overflow-y-auto text-[13px]">
             {[...s.selectors].sort((a, b) => Number(b.privileged) - Number(a.privileged)).map((x) => (
