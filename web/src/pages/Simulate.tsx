@@ -15,6 +15,35 @@ interface SimResult {
   stateDiff?: { pre: Record<string, { storage?: Record<string, string> }>; post: Record<string, { storage?: Record<string, string>; balance?: string }> };
   profile?: { bySelector: Record<string, number> };
   fork: { accountFetches: number; storageFetches: number; rpcMs: number; execMs: number };
+  oracleReads?: OracleRead[];
+}
+
+export interface OracleRead {
+  feed: string;
+  label?: string;
+  caller: string;
+  answer: string;
+  ageSec: number;
+  stale: boolean;
+}
+
+export function OracleReads({ reads }: { reads?: OracleRead[] }) {
+  if (!reads?.length) return null;
+  return (
+    <Panel title="Price feeds read during execution" right="age at the moment of the read">
+      <ul className="space-y-2 text-sm">
+        {reads.map((o, i) => (
+          <li key={i} className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${o.stale ? "bg-crit/15 text-crit" : "bg-ok/15 text-ok"}`}>{o.stale ? "STALE" : "FRESH"}</span>
+            <span className="font-medium">{o.label ?? short(o.feed)}</span>
+            <span className="text-muted">{o.ageSec < 3600 ? `${Math.round(o.ageSec / 60)}m` : `${(o.ageSec / 3600).toFixed(1)}h`} old when read by</span>
+            <Addr a={o.caller} />
+            {o.stale && <span className="text-xs text-crit">the calling contract accepted it</span>}
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
 }
 
 const PRESETS = [
@@ -106,6 +135,7 @@ export function SimView({ r }: { r: SimResult }) {
         <div className="bg-panel p-4"><Stat label="Fork cost" value={`${r.fork.execMs} ms`} sub={`${r.fork.accountFetches} accounts, ${r.fork.storageFetches} slots fetched`} /></div>
       </div>
       {r.gas.wastedGas > 0 && <p className="rounded-lg border border-med/30 bg-med/5 p-3 text-sm text-med">{r.gas.note}</p>}
+      <OracleReads reads={r.oracleReads} />
       <div className="grid gap-6 lg:grid-cols-5">
         <Panel className="lg:col-span-3" title="Call tree" right="local EVM">
           {r.tree ? <FrameView f={r.tree} /> : <p className="text-sm text-muted">No trace.</p>}

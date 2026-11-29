@@ -1,6 +1,7 @@
 import { useApi, type Frame } from "../api";
 import { ErrorBox, Panel, SearchBar, Skeleton, Stat, TxLink } from "../ui";
 import { FrameView } from "./TxInspector";
+import { OracleReads, type OracleRead } from "./Simulate";
 
 interface ReplayResult {
   status: string;
@@ -13,6 +14,7 @@ interface ReplayResult {
   fork: { execMs: number; accountFetches: number; storageFetches: number };
   assetChanges: { account: string; symbol?: string; formatted?: string; delta: string }[];
   gas: { wastedGas: number; recommendedLimit: number; note: string };
+  oracleReads?: OracleRead[];
 }
 
 const HASH = /^0x[0-9a-fA-F]{64}$/;
@@ -26,7 +28,7 @@ export function Replay({ hash }: { hash?: string }) {
         <p className="mt-1 max-w-3xl text-sm text-muted">Re-executes the transaction in Shadowfork's EVM from its exact pre-state, then diffs every call frame, output and gas figure against the QIE node's own trace. This is the check that keeps the engine honest.</p>
       </div>
       <SearchBar placeholder="0x… transaction hash" initial={hash ?? ""} pattern={HASH} button="Replay" onSubmit={(h) => (location.hash = `#/replay/${h}`)} />
-      {!hash && <p className="text-sm text-muted">Try <a className="mono text-signal" href="#/replay/0xee6ee0b21282d54ded2103a8878d5b6f49bb2ca27a51018b9973471154196ce0">a QIEDEX swap</a> or <a className="mono text-signal" href="#/replay/0xf4e11f3f34c4e8dafa89cee34ab3744e81532845807af9667e55e725e0a20a4c">a factory that deploys two contracts</a>.</p>}
+      {!hash && <p className="text-sm text-muted">Try <a className="mono text-signal" href="#/replay/0xee6ee0b21282d54ded2103a8878d5b6f49bb2ca27a51018b9973471154196ce0">a QIEDEX swap</a> <a className="mono text-signal" href="#/replay/0xf4e11f3f34c4e8dafa89cee34ab3744e81532845807af9667e55e725e0a20a4c">a factory that deploys two contracts</a>, or <a className="mono text-signal" href="#/replay/0x1eeb84f73b7f4a0c4cc8bcb2def8139cd51b440c710ec056e106861513e57e2f">a money-market borrow</a>.</p>}
       {r.loading && <Skeleton lines={6} />}
       {r.error && <ErrorBox error={r.error} retry={r.reload} />}
       {r.data && (
@@ -38,6 +40,7 @@ export function Replay({ hash }: { hash?: string }) {
             <div className="bg-panel p-4"><Stat label="Local execution" value={`${r.data.fork.execMs} ms`} sub={`block ${r.data.block.toLocaleString("en-US")}`} /></div>
           </div>
           {!!r.data.nodeAgreement?.length && <ErrorBox error={r.data.nodeAgreement.join("\n")} />}
+          <OracleReads reads={r.data.oracleReads} />
           <Panel title="Call tree" right={<TxLink h={hash!} internal={false} />}>{r.data.tree ? <FrameView f={r.data.tree} /> : null}</Panel>
         </div>
       )}
