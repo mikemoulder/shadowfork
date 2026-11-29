@@ -1,0 +1,39 @@
+name: QIE Sentinel
+description: Gate QIE deployments. Fails the job when a build uses opcodes QIE mainnet rejects, or when a deployed contract has high-risk findings.
+branding: { icon: shield, color: green }
+inputs:
+  artifacts:
+    description: Space-separated Hardhat/Foundry artifact JSON files to preflight (static opcode check + live deploy dry-run)
+    required: false
+    default: ""
+  scan:
+    description: Space-separated deployed contract addresses to risk-scan
+    required: false
+    default: ""
+  fail-on:
+    description: Severity that fails the scan gate (critical, high, medium, low)
+    required: false
+    default: high
+  network:
+    description: mainnet or testnet
+    required: false
+    default: mainnet
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with: { node-version: 22 }
+    - name: Install Sentinel
+      shell: bash
+      run: npm ci --prefix "${{ github.action_path }}" --omit=dev --ignore-scripts
+    - name: Preflight artifacts
+      if: inputs.artifacts != ''
+      shell: bash
+      run: node --import "${{ github.action_path }}/node_modules/tsx/dist/esm/index.mjs" "${{ github.action_path }}/src/cli/main.ts" preflight ${{ inputs.artifacts }} --network ${{ inputs.network }}
+    - name: Scan deployed contracts
+      if: inputs.scan != ''
+      shell: bash
+      run: |
+        for a in ${{ inputs.scan }}; do
+          node --import "${{ github.action_path }}/node_modules/tsx/dist/esm/index.mjs" "${{ github.action_path }}/src/cli/main.ts" scan "$a" --fail-on ${{ inputs.fail-on }} --network ${{ inputs.network }} --offline
+        done

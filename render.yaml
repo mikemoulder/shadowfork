@@ -1,0 +1,14 @@
+# One-click deploy on Render: New > Blueprint > point at this repo.
+services:
+  - type: web
+    name: qie-sentinel
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: QIE_NETWORK
+        value: mainnet
+      - key: SENTINEL_ADMIN_TOKEN
+        generateValue: true
+      - key: SENTINEL_POLICY_REGISTRY
+        sync: false

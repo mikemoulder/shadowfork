@@ -1,0 +1,14 @@
+# .github/workflows/qie-gate.yml in YOUR repository
+name: qie-gate
+on: [pull_request]
+jobs:
+  sentinel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npx hardhat compile
+      - uses: <owner>/qie-sentinel@main
+        with:
+          artifacts: artifacts/contracts/Vault.sol/Vault.json
+          scan: "0xYourDeployedContract"
+          fail-on: high
