@@ -13,6 +13,7 @@ interface PolicyRow {
   contracts: string[];
   source: string;
   history: { version: number; content_hash: string; created_at: number; anchor_tx: string | null }[];
+  anchor: { registry: string; onchainVersion?: number; onchainHash?: string; publishedBlock?: number; matches?: boolean; error?: string } | null;
 }
 
 export function Policies() {
@@ -66,7 +67,19 @@ export function Policies() {
           </table>
           <div className="mono border-t border-line px-4 py-2.5 text-[11px] text-faint">
             policyId {x.policyId} · contentHash {x.contentHash} · {x.contracts.length} contracts in scope
-            {p.data?.registry ? ` · registry ${p.data.registry}` : " · registry not configured (deploy contracts/ to anchor)"}
+          </div>
+          <div className="border-t border-line px-4 py-2.5 text-xs">
+            {!x.anchor ? (
+              <span className="text-faint">Not anchored: PolicyRegistry is not deployed on this network yet. <span className="mono">npm run contracts:deploy:mainnet</span> publishes this hash.</span>
+            ) : x.anchor.error ? (
+              <span className="text-med">Registry read failed: {x.anchor.error}</span>
+            ) : !x.anchor.onchainVersion ? (
+              <span className="text-med">Registry <span className="mono">{short(x.anchor.registry)}</span> has no version of this policy yet.</span>
+            ) : x.anchor.matches ? (
+              <span className="text-ok">✓ Anchored on-chain: PolicyRegistry <span className="mono">{short(x.anchor.registry)}</span> v{x.anchor.onchainVersion} (block {x.anchor.publishedBlock?.toLocaleString("en-US")}) matches this content hash.</span>
+            ) : (
+              <span className="text-crit">✕ Drift: on-chain v{x.anchor.onchainVersion} hash <span className="mono">{short(x.anchor.onchainHash, 6)}</span> differs from the running policy. Re-publish or revert.</span>
+            )}
           </div>
         </Panel>
       ))}

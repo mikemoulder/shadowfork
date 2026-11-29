@@ -2,9 +2,9 @@
 
 import Fastify from "fastify";
 import fastifyStatic from "@fastify/static";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { isAddress, isHash } from "viem";
+import { decodeFunctionResult, encodeFunctionData, isAddress, isHash, parseAbi } from "viem";
 import { checkBytecode, probeOpcodes, simulateDeploy } from "../core/compat.ts";
 import { PolicyError, parsePolicy } from "../core/policy.ts";
 import { rpc as sharedRpc, RpcError } from "../core/rpc.ts";
@@ -17,6 +17,38 @@ const rpc = sharedRpc();
 const store = new Store();
 const sentinel = new Sentinel(rpc, store);
 sentinel.loadPolicyDir(resolve("policies"));
+
+// When our contracts are deployed, watch them and enforce the treasury policy on them.
+const deployment = (() => {
+  const f = resolve(`contracts/deployments/${{ mainnet: "qieMainnet", testnet: "qieTestnet", local: "localhost.local" }[rpc.config.network]}.json`);
+  if (!existsSync(f)) return null;
+  return JSON.parse(readFileSync(f, "utf8")) as { contracts: Record<string, string>; policy?: { policyId: string; contentHash: string; tx: string } };
+})();
+const registryAddress = process.env.SENTINEL_POLICY_REGISTRY || deployment?.contracts.PolicyRegistry || null;
+if (deployment) {
+  const c = deployment.contracts;
+  const src = readFileSync(resolve("policies/examples/treasury-guard.yml"), "utf8").replace("contracts: []", `contracts:\n  - "${c.GuardedVault}"\n  - "${c.SentinelGuard}"`);
+  sentinel.upsertPolicy(src);
+  sentinel.watch(c.GuardedVault, "GuardedVault");
+  sentinel.watch(c.SentinelGuard, "SentinelGuard");
+  sentinel.watch(c.PolicyRegistry, "PolicyRegistry");
+  process.env.SENTINEL_GUARD_ADDRESS ||= c.SentinelGuard;
+  process.env.SENTINEL_GUARDED_ACCOUNT ||= c.GuardedVault;
+}
+
+/** Read the on-chain PolicyRegistry: is this exact content hash the latest published version? */
+async function anchorStatus(policyId: string, contentHash: string) {
+  if (!registryAddress) return null;
+  try {
+    const data = encodeFunctionData({ abi: REGISTRY_ABI, functionName: "latest", args: [policyId as `0x${string}`] });
+    const out = await rpc.ethCall(registryAddress, data);
+    const [version, v] = decodeFunctionResult({ abi: REGISTRY_ABI, functionName: "latest", data: out as `0x${string}` }) as unknown as [bigint, { contentHash: string; publishedAt: bigint; blockNumber: bigint }];
+    return { registry: registryAddress, onchainVersion: Number(version), onchainHash: v.contentHash, publishedBlock: Number(v.blockNumber), matches: v.contentHash.toLowerCase() === contentHash.toLowerCase() };
+  } catch (e) {
+    return { registry: registryAddress, error: (e as Error).message };
+  }
+}
+const REGISTRY_ABI = parseAbi(["function latest(bytes32 policyId) view returns (uint64 version, (bytes32 contentHash, uint64 publishedAt, uint64 blockNumber, string uri) v)"]);
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL || "info" }, bodyLimit: 256 * 1024 });
 
@@ -90,7 +122,8 @@ app.get<{ Querystring: { limit?: string } }>("/api/alerts", async (req) => ({ al
 app.get<{ Params: { id: string } }>("/api/alerts/:id", async (req, reply) => store.alert(req.params.id) ?? reply.code(404).send({ error: "not found" }));
 
 app.get("/api/policies", async () => ({
-  policies: sentinel.policies.map((p) => ({
+  policies: await Promise.all(sentinel.policies.map(async (p) => ({
+    anchor: await anchorStatus(p.compiled.policyId, p.compiled.contentHash),
     name: p.compiled.policy.name,
     policyId: p.compiled.policyId,
     version: p.version,
@@ -100,8 +133,9 @@ app.get("/api/policies", async () => ({
     contracts: p.compiled.policy.contracts,
     source: p.source,
     history: store.policyHistory(p.compiled.policyId),
-  })),
-  registry: process.env.SENTINEL_POLICY_REGISTRY ?? null,
+  }))),
+  registry: registryAddress,
+  deployment: deployment?.contracts ?? null,
 }));
 
 /** Validate and hash without saving: what the editor and the CLI use. */
