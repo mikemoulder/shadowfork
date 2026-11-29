@@ -1,5 +1,5 @@
 // Live guard demo on QIE mainnet, after deploy.cjs. Produces real on-chain evidence that
-// Sentinel then indexes and alerts on:
+// Shadowfork then indexes and alerts on:
 //   1. deposit 1.2 QIEV3 into GuardedVault
 //   2. withdraw 0.5  -> allowed            (Withdrawn)
 //   3. withdraw 1.5  -> over per-tx cap    (Blocked PER_TX_LIMIT, nothing moves)
@@ -27,7 +27,7 @@ async function main() {
   const file = path.join(__dirname, "../deployments", `${name}.json`);
   const d = JSON.parse(fs.readFileSync(file, "utf8"));
   const [owner] = await ethers.getSigners();
-  const guard = await ethers.getContractAt("SentinelGuard", d.contracts.SentinelGuard);
+  const guard = await ethers.getContractAt("TreasuryGuard", d.contracts.TreasuryGuard);
   const vault = await ethers.getContractAt("GuardedVault", d.contracts.GuardedVault);
   const v = await vault.getAddress();
   const log = [];

@@ -12,7 +12,7 @@ interface Result {
 
 const SAMPLES = [
   { file: "/samples/CancunVault.cancun.json", label: "OZ ReentrancyGuardTransient, solc default (Cancun)" },
-  { file: "/samples/SentinelGuard.shanghai.json", label: "SentinelGuard, evmVersion shanghai" },
+  { file: "/samples/TreasuryGuard.shanghai.json", label: "TreasuryGuard, evmVersion shanghai" },
 ];
 
 export function Preflight() {
@@ -49,7 +49,7 @@ export function Preflight() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Deploy preflight</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">
-          QIE mainnet is a Shanghai-level EVM: <span className="mono">TSTORE</span>, <span className="mono">TLOAD</span>, <span className="mono">MCOPY</span> and blob opcodes are rejected. Current solc targets Cancun by default, so a contract can compile, pass every test, and still revert on QIE. Drop a Hardhat or Foundry artifact here: Sentinel checks the bytecode and dry-runs the deployment against live mainnet state with <span className="mono">eth_call</span>. Nothing is signed or sent.
+          QIE mainnet is a Shanghai-level EVM: <span className="mono">TSTORE</span>, <span className="mono">TLOAD</span>, <span className="mono">MCOPY</span> and blob opcodes are rejected. Current solc targets Cancun by default, so a contract can compile, pass every test, and still revert on QIE. Drop a Hardhat or Foundry artifact here: Shadowfork checks the bytecode and dry-runs the deployment against live mainnet state with <span className="mono">eth_call</span>. Nothing is signed or sent.
         </p>
       </div>
 
@@ -120,7 +120,7 @@ solidity: { version: "0.8.24",
 evm_version = "shanghai"
 
 # CI
-npx sentinel preflight artifacts/**/*.json`}</pre>
+npx shadowfork preflight artifacts/**/*.json`}</pre>
         </Panel>
       </div>
     </div>

@@ -3,17 +3,17 @@ pragma solidity 0.8.24;
 
 import {Ownable2Step, Ownable} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 
-/// @title SentinelGuard
+/// @title TreasuryGuard
 /// @notice Opt-in, on-chain spending rules for a protected contract (a treasury, a vault).
 ///         The protected contract asks `check()` before moving funds. Off-chain alerts can
 ///         never stop a finalized transaction; this can, because it runs inside it.
 ///
 ///         Separation of powers:
 ///           owner     (a multisig)  sets limits, allowlists, guardians, and is the only one who can unpause
-///           guardian  (Sentinel)    can pause a protected account. Nothing else. It cannot move funds,
+///           guardian  (Shadowfork)    can pause a protected account. Nothing else. It cannot move funds,
 ///                                   raise limits or unpause, so a leaked guardian key can only freeze.
 ///           account   (the vault)   calls check(); limits are tracked per account and per token
-contract SentinelGuard is Ownable2Step {
+contract TreasuryGuard is Ownable2Step {
     struct Limits {
         uint128 maxPerTx; // 0 = no per-tx cap
         uint128 dailyLimit; // 0 = no daily cap
@@ -37,7 +37,7 @@ contract SentinelGuard is Ownable2Step {
     mapping(address account => mapping(address token => Limits)) public limits;
     mapping(address account => mapping(address token => Window)) public windows;
     mapping(address account => mapping(address to => bool)) public allowedRecipient;
-    /// @notice Hash of the Sentinel policy these limits implement (see PolicyRegistry).
+    /// @notice Hash of the Shadowfork policy these limits implement (see PolicyRegistry).
     mapping(address account => bytes32) public policyHash;
 
     event LimitsSet(address indexed account, address indexed token, uint128 maxPerTx, uint128 dailyLimit, bool allowlistOnly, bytes32 policyHash);
@@ -83,7 +83,7 @@ contract SentinelGuard is Ownable2Step {
 
     // ── guardian: the circuit breaker ──
 
-    /// @param alertId the Sentinel alert that justified the pause, for the incident record
+    /// @param alertId the Shadowfork alert that justified the pause, for the incident record
     function pause(address account, bytes32 alertId) external onlyGuardianOrOwner {
         paused[account] = true;
         emit GuardPaused(account, msg.sender, alertId);

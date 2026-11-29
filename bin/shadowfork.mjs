@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Thin launcher so `npx sentinel` / `npm link` work without a build step.
+// Thin launcher so `npx shadowfork` / `npm link` work without a build step.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";

@@ -1,11 +1,11 @@
-// sentinel: the developer and CI surface of QIE Sentinel.
+// shadowfork: the developer and CI surface of Shadowfork.
 //
-//   sentinel tx <hash>                     explain a mined transaction (call tree, flows, findings)
-//   sentinel scan <address> [--fail-on high]   risk-scan a deployed contract (CI gate)
-//   sentinel preflight <artifact.json...>  will this build run on QIE? static opcode check + live deploy dry-run
-//   sentinel oracles                       QIE Oracle feed health
-//   sentinel probe                         what this QIE RPC actually supports
-//   sentinel policy hash|validate <file>   canonical policy hash, as anchored in PolicyRegistry
+//   shadowfork tx <hash>                     explain a mined transaction (call tree, flows, findings)
+//   shadowfork scan <address> [--fail-on high]   risk-scan a deployed contract (CI gate)
+//   shadowfork preflight <artifact.json...>  will this build run on QIE? static opcode check + live deploy dry-run
+//   shadowfork oracles                       QIE Oracle feed health
+//   shadowfork probe                         what this QIE RPC actually supports
+//   shadowfork policy hash|validate <file>   canonical policy hash, as anchored in PolicyRegistry
 //
 // Global: --json, --network mainnet|testnet. Exit code 1 when a gate fails.
 
@@ -63,7 +63,7 @@ async function main() {
   switch (cmd) {
     case "tx": {
       const hash = pos[1];
-      if (!hash) throw new Error("usage: sentinel tx <hash>");
+      if (!hash) throw new Error("usage: shadowfork tx <hash>");
       const rpc = rpcFor();
       const e = await explainTransaction(rpc, hash);
       if (json) return out(e);
@@ -96,7 +96,7 @@ async function main() {
 
     case "scan": {
       const addr = pos[1];
-      if (!addr) throw new Error("usage: sentinel scan <address> [--fail-on high] [--block N]");
+      if (!addr) throw new Error("usage: shadowfork scan <address> [--fail-on high] [--block N]");
       const r = await scanContract(rpcFor(), addr, { block: flags.has("block") ? Number(flags.get("block")) : undefined, resolveSignatures: !flags.has("offline") });
       const failOn = (flags.get("fail-on") as Severity | undefined) ?? undefined;
       const failed = failOn ? r.findings.some((f) => SEV_ORDER.indexOf(f.severity) >= SEV_ORDER.indexOf(failOn)) : false;
@@ -119,7 +119,7 @@ async function main() {
 
     case "preflight": {
       const files = pos.slice(1);
-      if (!files.length) throw new Error("usage: sentinel preflight <hardhat-or-foundry-artifact.json...> [--offline]");
+      if (!files.length) throw new Error("usage: shadowfork preflight <hardhat-or-foundry-artifact.json...> [--offline]");
       const rpc = rpcFor();
       const results = [];
       for (const f of files) {
@@ -199,7 +199,7 @@ async function main() {
     case "policy": {
       const sub = pos[1];
       const file = pos[2];
-      if (!file || !["hash", "validate"].includes(sub)) throw new Error("usage: sentinel policy hash|validate <file.yml>");
+      if (!file || !["hash", "validate"].includes(sub)) throw new Error("usage: shadowfork policy hash|validate <file.yml>");
       const p = parsePolicy(readFileSync(file, "utf8"));
       if (json) return out({ name: p.policy.name, policyId: p.policyId, contentHash: p.contentHash, rules: p.policy.rules.length, dryRun: p.policy.dry_run });
       console.log(`${green("valid")} ${bold(p.policy.name)}  ${p.policy.rules.length} rules, ${p.policy.contracts.length} contracts, ${p.policy.dry_run ? "dry-run" : yellow("LIVE responses")}`);
@@ -209,25 +209,25 @@ async function main() {
     }
 
     default:
-      console.log(`QIE Sentinel CLI
+      console.log(`Shadowfork CLI
 
   Execution engine (local EVM over QIE archive state):
-  sentinel rpc [--port 8545]                 RPC endpoint: debug_traceCall, eth_simulateV1, overrides; forwards the rest
-  sentinel simulate --from A --to B --data 0x.. [--value wei] [--block N]
+  shadowfork rpc [--port 8545]                 RPC endpoint: debug_traceCall, eth_simulateV1, overrides; forwards the rest
+  shadowfork simulate --from A --to B --data 0x.. [--value wei] [--block N]
                                              trace an unsigned tx: call tree, asset changes, gas advice
-  sentinel replay <hash> [--profile]         re-execute a mined tx locally and diff it against the node
-  sentinel regress <address> <artifact.json|0xRuntime> [--limit 50] [--fail]
+  shadowfork replay <hash> [--profile]         re-execute a mined tx locally and diff it against the node
+  shadowfork regress <address> <artifact.json|0xRuntime> [--limit 50] [--fail]
                                              replay real history against candidate code; exit 1 on behaviour change
-  sentinel gas-audit [--blocks 2000]         what QIE's half-the-limit fee floor costs senders
-  sentinel verify [--count 30]               differential check of the engine against the QIE node
+  shadowfork gas-audit [--blocks 2000]         what QIE's half-the-limit fee floor costs senders
+  shadowfork verify [--count 30]               differential check of the engine against the QIE node
 
   Analysis:
-  sentinel tx <hash>                         explain a mined transaction
-  sentinel scan <address> [--fail-on high]   risk-scan a deployed contract (CI gate)
-  sentinel preflight <artifact.json...>      will this build run on QIE? (opcodes + live deploy dry-run)
-  sentinel oracles                           QIE Oracle feed health
-  sentinel probe                             what this QIE RPC supports
-  sentinel policy hash|validate <file.yml>   canonical policy hash
+  shadowfork tx <hash>                         explain a mined transaction
+  shadowfork scan <address> [--fail-on high]   risk-scan a deployed contract (CI gate)
+  shadowfork preflight <artifact.json...>      will this build run on QIE? (opcodes + live deploy dry-run)
+  shadowfork oracles                           QIE Oracle feed health
+  shadowfork probe                             what this QIE RPC supports
+  shadowfork policy hash|validate <file.yml>   canonical policy hash
 
   flags: --json  --network mainnet|testnet`);
   }

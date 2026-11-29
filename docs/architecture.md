@@ -57,6 +57,6 @@ policies      versioned by content hash; an unchanged hash keeps its version
 
 ```text
 reads    anything (public RPC)
-writes   SentinelGuard.pause(account, alertId) only, guardian key, only when the policy has dry_run: false
+writes   TreasuryGuard.pause(account, alertId) only, guardian key, only when the policy has dry_run: false
 never    signs transfers, holds user funds, or puts keys in the browser
 ```

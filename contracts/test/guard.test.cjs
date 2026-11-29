@@ -40,10 +40,10 @@ describe("PolicyRegistry", () => {
   });
 });
 
-describe("SentinelGuard + GuardedVault", () => {
+describe("TreasuryGuard + GuardedVault", () => {
   async function deploy() {
     const [owner, guardian, attacker, payee, other] = await ethers.getSigners();
-    const guard = await (await ethers.getContractFactory("SentinelGuard")).deploy(owner.address);
+    const guard = await (await ethers.getContractFactory("TreasuryGuard")).deploy(owner.address);
     const vault = await (await ethers.getContractFactory("GuardedVault")).deploy(owner.address, await guard.getAddress());
     const token = await (await ethers.getContractFactory("MockToken")).deploy();
     const v = await vault.getAddress();

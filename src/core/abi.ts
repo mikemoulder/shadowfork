@@ -30,7 +30,7 @@ export const EVENTS_ABI = parseAbi([
   // Chainlink AggregatorV3 style feeds (QIE Oracle)
   "event AnswerUpdated(int256 indexed current, uint256 indexed roundId, uint256 updatedAt)",
   "event NewRound(uint256 indexed roundId, address indexed startedBy, uint256 startedAt)",
-  // Sentinel's own contracts
+  // Shadowfork's own contracts
   "event PolicyPublished(bytes32 indexed policyId, uint64 indexed version, bytes32 contentHash, string uri, address publisher)",
   "event Blocked(address indexed account, address indexed token, address indexed to, uint256 amount, bytes32 reason)",
   "event GuardPaused(address indexed account, address indexed by, bytes32 alertId)",

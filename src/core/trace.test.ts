@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { QieRpc } from "./rpc.ts";
 import { explainTransaction } from "./trace.ts";
 
-process.env.SENTINEL_SIGNATURE_LOOKUP = "0";
+process.env.SHADOWFORK_SIGNATURE_LOOKUP = "0";
 
 // Replays a real QIEDEX swap recorded from QIE mainnet (fixtures/rpc), so this runs offline.
 describe("explainTransaction (recorded mainnet swap)", () => {

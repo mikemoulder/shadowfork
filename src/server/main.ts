@@ -10,7 +10,7 @@ import { PolicyError, parsePolicy } from "../core/policy.ts";
 import { rpc as sharedRpc, RpcError } from "../core/rpc.ts";
 import { scanContract } from "../core/scan.ts";
 import { buildFrame, explainTransaction } from "../core/trace.ts";
-import { Sentinel } from "./sentinel.ts";
+import { Monitor } from "./monitor.ts";
 import { createProxy } from "../proxy/server.ts";
 import { regress, type RegressionCase } from "../engine/regress.ts";
 import { diffTraces } from "../engine/verify.ts";
@@ -20,8 +20,8 @@ import { Store } from "./store.ts";
 
 const rpc = sharedRpc();
 const store = new Store();
-const sentinel = new Sentinel(rpc, store);
-sentinel.loadPolicyDir(resolve("policies"));
+const monitor = new Monitor(rpc, store);
+monitor.loadPolicyDir(resolve("policies"));
 
 // When our contracts are deployed, watch them and enforce the treasury policy on them.
 const deployment = (() => {
@@ -29,16 +29,16 @@ const deployment = (() => {
   if (!existsSync(f)) return null;
   return JSON.parse(readFileSync(f, "utf8")) as { contracts: Record<string, string>; policy?: { policyId: string; contentHash: string; tx: string } };
 })();
-const registryAddress = process.env.SENTINEL_POLICY_REGISTRY || deployment?.contracts.PolicyRegistry || null;
+const registryAddress = process.env.SHADOWFORK_POLICY_REGISTRY || deployment?.contracts.PolicyRegistry || null;
 if (deployment) {
   const c = deployment.contracts;
-  const src = readFileSync(resolve("policies/examples/treasury-guard.yml"), "utf8").replace("contracts: []", `contracts:\n  - "${c.GuardedVault}"\n  - "${c.SentinelGuard}"`);
-  sentinel.upsertPolicy(src);
-  sentinel.watch(c.GuardedVault, "GuardedVault");
-  sentinel.watch(c.SentinelGuard, "SentinelGuard");
-  sentinel.watch(c.PolicyRegistry, "PolicyRegistry");
-  process.env.SENTINEL_GUARD_ADDRESS ||= c.SentinelGuard;
-  process.env.SENTINEL_GUARDED_ACCOUNT ||= c.GuardedVault;
+  const src = readFileSync(resolve("policies/examples/treasury-guard.yml"), "utf8").replace("contracts: []", `contracts:\n  - "${c.GuardedVault}"\n  - "${c.TreasuryGuard}"`);
+  monitor.upsertPolicy(src);
+  monitor.watch(c.GuardedVault, "GuardedVault");
+  monitor.watch(c.TreasuryGuard, "TreasuryGuard");
+  monitor.watch(c.PolicyRegistry, "PolicyRegistry");
+  process.env.SHADOWFORK_GUARD_ADDRESS ||= c.TreasuryGuard;
+  process.env.SHADOWFORK_GUARDED_ACCOUNT ||= c.GuardedVault;
 }
 
 /** Read the on-chain PolicyRegistry: is this exact content hash the latest published version? */
@@ -71,10 +71,10 @@ function fail(reply: { code: (n: number) => { send: (b: unknown) => unknown } },
 }
 
 app.get("/api/health", async () => ({
-  ok: !sentinel.status.lastError,
+  ok: !monitor.status.lastError,
   chain: { id: rpc.config.chainId, network: rpc.config.network, explorer: rpc.config.explorer },
   mode: rpc.mode,
-  runtime: sentinel.status,
+  runtime: monitor.status,
   endpoints: rpc.health,
   unsupportedMethods: [...rpc.unsupported],
 }));
@@ -109,13 +109,13 @@ app.get<{ Params: { address: string }; Querystring: { block?: string } }>("/api/
   }
 });
 
-app.get("/api/oracles", async () => ({ sweptAt: sentinel.status.oracleSweepAt, feeds: sentinel.oracles }));
+app.get("/api/oracles", async () => ({ sweptAt: monitor.status.oracleSweepAt, feeds: monitor.oracles }));
 
 app.get("/api/contracts", async () => ({ contracts: store.watched(), stats: store.eventStats() }));
 app.post<{ Body: { address?: string; label?: string } }>("/api/contracts", async (req, reply) => {
   const a = req.body?.address;
   if (!a || !isAddress(a, { strict: false })) return reply.code(400).send({ error: "expected { address }" });
-  sentinel.watch(a, req.body.label?.slice(0, 64));
+  monitor.watch(a, req.body.label?.slice(0, 64));
   return { ok: true, watched: store.watched().length };
 });
 
@@ -127,7 +127,7 @@ app.get<{ Querystring: { limit?: string } }>("/api/alerts", async (req) => ({ al
 app.get<{ Params: { id: string } }>("/api/alerts/:id", async (req, reply) => store.alert(req.params.id) ?? reply.code(404).send({ error: "not found" }));
 
 app.get("/api/policies", async () => ({
-  policies: await Promise.all(sentinel.policies.map(async (p) => ({
+  policies: await Promise.all(monitor.policies.map(async (p) => ({
     anchor: await anchorStatus(p.compiled.policyId, p.compiled.contentHash),
     name: p.compiled.policy.name,
     policyId: p.compiled.policyId,
@@ -154,10 +154,10 @@ app.post<{ Body: { source?: string } }>("/api/policies/validate", async (req, re
 });
 
 app.post<{ Body: { source?: string } }>("/api/policies", async (req, reply) => {
-  if (process.env.SENTINEL_ADMIN_TOKEN && req.headers.authorization !== `Bearer ${process.env.SENTINEL_ADMIN_TOKEN}`)
+  if (process.env.SHADOWFORK_ADMIN_TOKEN && req.headers.authorization !== `Bearer ${process.env.SHADOWFORK_ADMIN_TOKEN}`)
     return reply.code(401).send({ error: "admin token required" });
   try {
-    const { compiled, version } = sentinel.upsertPolicy(req.body?.source ?? "");
+    const { compiled, version } = monitor.upsertPolicy(req.body?.source ?? "");
     return { ok: true, policyId: compiled.policyId, version, contentHash: compiled.contentHash };
   } catch (e) {
     return fail(reply, e);
@@ -209,13 +209,13 @@ app.post("/rpc", { bodyLimit: 8 * 1024 * 1024 }, async (req) => {
   const b = req.body as never;
   return Array.isArray(b) ? Promise.all((b as never[]).map((x) => proxy.handle(x))) : proxy.handle(b);
 });
-app.get("/rpc", async () => ({ name: "Sentinel RPC for QIE", chainId: rpc.config.chainId, usage: "POST JSON-RPC here", stats: proxy.stats }));
+app.get("/rpc", async () => ({ name: "Shadowfork RPC for QIE", chainId: rpc.config.chainId, usage: "POST JSON-RPC here", stats: proxy.stats }));
 
 app.post<{ Body: { call?: Record<string, string>; block?: number; balance?: string } }>("/api/simulate", async (req, reply) => {
   const call = req.body?.call;
   if (!call?.to && !call?.data) return reply.code(400).send({ error: "expected { call: { from, to, data, value?, gas? } }" });
   const overrides = req.body?.balance && call.from ? { stateOverrides: { [call.from]: { balance: "0x" + BigInt(req.body.balance).toString(16) } } } : {};
-  const r = (await proxy.handle({ jsonrpc: "2.0", id: 1, method: "sentinel_simulate", params: [call, req.body?.block ?? "latest", { ...overrides, profile: true }] })) as { result?: unknown; error?: { message: string } };
+  const r = (await proxy.handle({ jsonrpc: "2.0", id: 1, method: "shadowfork_simulate", params: [call, req.body?.block ?? "latest", { ...overrides, profile: true }] })) as { result?: unknown; error?: { message: string } };
   if (r.error) return reply.code(422).send({ error: r.error.message });
   const res = r.result as { trace: CallFrameOut | null };
   return { ...res, tree: res.trace ? await buildFrame(res.trace as never, "0", 0) : null };
@@ -223,7 +223,7 @@ app.post<{ Body: { call?: Record<string, string>; block?: number; balance?: stri
 
 app.get<{ Params: { hash: string } }>("/api/replay/:hash", async (req, reply) => {
   if (!isHash(req.params.hash)) return reply.code(400).send({ error: "expected a transaction hash" });
-  const r = (await proxy.handle({ jsonrpc: "2.0", id: 1, method: "sentinel_replay", params: [req.params.hash] })) as { result?: Record<string, unknown>; error?: { message: string } };
+  const r = (await proxy.handle({ jsonrpc: "2.0", id: 1, method: "shadowfork_replay", params: [req.params.hash] })) as { result?: Record<string, unknown>; error?: { message: string } };
   if (r.error) return reply.code(422).send({ error: r.error.message });
   const node = await rpc.call<CallFrameOut>("debug_traceTransaction", [req.params.hash, { tracer: "callTracer" }]).catch(() => null);
   const ct = r.result!.callTrace as CallFrameOut;
@@ -250,11 +250,11 @@ app.get("/api/stream", (req, reply) => {
   reply.raw.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no" });
   const send = (type: string) => (data: unknown) => reply.raw.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
   const handlers = { alert: send("alert"), event: send("event"), status: send("status"), oracles: send("oracles") };
-  for (const [k, h] of Object.entries(handlers)) sentinel.on(k, h);
+  for (const [k, h] of Object.entries(handlers)) monitor.on(k, h);
   const ping = setInterval(() => reply.raw.write(": ping\n\n"), 20_000);
   req.raw.on("close", () => {
     clearInterval(ping);
-    for (const [k, h] of Object.entries(handlers)) sentinel.off(k, h);
+    for (const [k, h] of Object.entries(handlers)) monitor.off(k, h);
   });
 });
 
@@ -266,8 +266,8 @@ if (existsSync(dist)) {
 
 const port = Number(process.env.PORT || 8787);
 await app.listen({ port, host: process.env.HOST || "0.0.0.0" });
-if (process.env.SENTINEL_INDEXER !== "0") sentinel.start();
-app.log.info(`Sentinel on :${port}, chain ${rpc.config.chainId}, ${store.watched().length} contracts watched, ${sentinel.policies.length} policies`);
+if (process.env.SHADOWFORK_INDEXER !== "0") monitor.start();
+app.log.info(`Shadowfork on :${port}, chain ${rpc.config.chainId}, ${store.watched().length} contracts watched, ${monitor.policies.length} policies`);
 
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { sentinel.stop(); app.close().then(() => process.exit(0)); });
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { monitor.stop(); app.close().then(() => process.exit(0)); });
 void join;

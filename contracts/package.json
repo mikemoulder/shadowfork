@@ -1,5 +1,5 @@
 {
-  "name": "qie-sentinel-contracts",
+  "name": "shadowfork-qie-contracts",
   "private": true,
   "scripts": {
     "build": "hardhat compile",

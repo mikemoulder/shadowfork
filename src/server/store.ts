@@ -8,7 +8,7 @@ import type { ChainEvent } from "../core/engine.ts";
 
 export class Store {
   db: DatabaseSync;
-  constructor(path = process.env.SENTINEL_DB || "data/sentinel.db") {
+  constructor(path = process.env.SHADOWFORK_DB || "data/shadowfork.db") {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
     this.db.exec(`

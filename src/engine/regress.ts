@@ -80,7 +80,7 @@ async function runOnce(rpc: QieRpc, raw: RawTx, pre: Record<string, AccountOut>,
     const bumped = await txFromRpc({ ...raw, gas: "0x" + gasLimit.toString(16) } as RawTx, fork.common);
     tx = Object.assign(Object.create(Object.getPrototypeOf(bumped)), bumped, { getSenderAddress: () => from });
   }
-  return fork.run(tx, block, { trace: { tracer: "sentinelTracer", tracerConfig: { withLog: true } } });
+  return fork.run(tx, block, { trace: { tracer: "shadowforkTracer", tracerConfig: { withLog: true } } });
 }
 
 function compare(a: ExecutionReport, b: ExecutionReport): { verdict: Verdict; details: string[] } {

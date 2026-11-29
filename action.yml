@@ -1,4 +1,4 @@
-name: QIE Sentinel
+name: Shadowfork
 description: Gate QIE deployments. Fails the job when a build uses opcodes QIE mainnet rejects, or when a deployed contract has high-risk findings.
 branding: { icon: shield, color: green }
 inputs:
@@ -23,7 +23,7 @@ runs:
   steps:
     - uses: actions/setup-node@v4
       with: { node-version: 22 }
-    - name: Install Sentinel
+    - name: Install Shadowfork
       shell: bash
       run: npm ci --prefix "${{ github.action_path }}" --omit=dev --ignore-scripts
     - name: Preflight artifacts

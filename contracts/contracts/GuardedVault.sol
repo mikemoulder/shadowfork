@@ -6,18 +6,18 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-interface ISentinelGuard {
+interface ITreasuryGuard {
     function check(address token, address to, uint256 amount) external returns (bool ok, bytes32 reason);
 }
 
 /// @title GuardedVault
-/// @notice Minimal treasury showing how a protocol integrates SentinelGuard: every outflow
+/// @notice Minimal treasury showing how a protocol integrates TreasuryGuard: every outflow
 ///         asks the guard first. A refused outflow is recorded on-chain with a `Blocked`
 ///         event (so monitors and auditors see the attempt) and then refused with no funds moved.
 contract GuardedVault is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
-    ISentinelGuard public immutable guard;
+    ITreasuryGuard public immutable guard;
 
     event Deposited(address indexed from, address indexed token, uint256 amount);
     event Withdrawn(address indexed token, address indexed to, uint256 amount);
@@ -25,7 +25,7 @@ contract GuardedVault is Ownable, ReentrancyGuard {
 
     error NativeTransferFailed();
 
-    constructor(address initialOwner, ISentinelGuard guard_) Ownable(initialOwner) {
+    constructor(address initialOwner, ITreasuryGuard guard_) Ownable(initialOwner) {
         guard = guard_;
     }
 

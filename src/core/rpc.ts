@@ -1,8 +1,8 @@
-// The chain seam. Every JSON-RPC call in Sentinel goes through this file.
+// The chain seam. Every JSON-RPC call in Shadowfork goes through this file.
 //
 //  - Rotates across QIE's public RPCs (rpc1..rpc5) on failure, with per-endpoint health.
 //  - Times out and retries only on transport errors, never on a JSON-RPC error.
-//  - SENTINEL_MODE=record writes every response to fixtures/rpc/, SENTINEL_MODE=fixture
+//  - SHADOWFORK_MODE=record writes every response to fixtures/rpc/, SHADOWFORK_MODE=fixture
 //    replays them with no network. "auto" (default) is live with fixture fallback.
 //  - A method the node does not expose (-32601) is remembered, so callers can report
 //    "unsupported" honestly instead of retrying forever.
@@ -34,7 +34,7 @@ export interface EndpointHealth {
   lastOkAt: number | null;
 }
 
-const FIXTURE_DIR = process.env.SENTINEL_FIXTURES || join(process.cwd(), "fixtures", "rpc");
+const FIXTURE_DIR = process.env.SHADOWFORK_FIXTURES || join(process.cwd(), "fixtures", "rpc");
 
 function fixtureKey(chainId: number, method: string, params: unknown[]): string {
   const h = createHash("sha256").update(JSON.stringify([chainId, method, params])).digest("hex").slice(0, 24);
@@ -52,10 +52,10 @@ export class QieRpc {
   lastSource: "live" | "fixture" = "live";
   timeoutMs: number;
 
-  constructor(config: ChainConfig = chainConfig(), mode: Mode = (process.env.SENTINEL_MODE as Mode) || "auto") {
+  constructor(config: ChainConfig = chainConfig(), mode: Mode = (process.env.SHADOWFORK_MODE as Mode) || "auto") {
     this.config = config;
     this.mode = mode;
-    this.timeoutMs = Number(process.env.SENTINEL_RPC_TIMEOUT_MS || 15_000);
+    this.timeoutMs = Number(process.env.SHADOWFORK_RPC_TIMEOUT_MS || 15_000);
     this.health = config.rpcUrls.map((url) => ({
       url,
       ok: 0,

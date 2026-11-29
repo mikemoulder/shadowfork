@@ -2,12 +2,12 @@
 name: qie-gate
 on: [pull_request]
 jobs:
-  sentinel:
+  shadowfork:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: npm ci && npx hardhat compile
-      - uses: <owner>/qie-sentinel@main
+      - uses: <owner>/shadowfork-qie@main
         with:
           artifacts: artifacts/contracts/Vault.sol/Vault.json
           scan: "0xYourDeployedContract"

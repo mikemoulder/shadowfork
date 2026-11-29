@@ -9,8 +9,8 @@ import type { Finding, OracleStatus } from "./types.ts";
 
 export const ANSWER_UPDATED = toEventSelector("event AnswerUpdated(int256 indexed current, uint256 indexed roundId, uint256 updatedAt)");
 
-/** Hard ceiling regardless of heartbeat (seconds). Override with SENTINEL_ORACLE_MAX_AGE. */
-const MAX_AGE = Number(process.env.SENTINEL_ORACLE_MAX_AGE || 6 * 3600);
+/** Hard ceiling regardless of heartbeat (seconds). Override with SHADOWFORK_ORACLE_MAX_AGE. */
+const MAX_AGE = Number(process.env.SHADOWFORK_ORACLE_MAX_AGE || 6 * 3600);
 
 async function latestRound(rpc: QieRpc, feed: string, block: number | "latest" = "latest") {
   const data = encodeFunctionData({ abi: FUNCTIONS_ABI, functionName: "latestRoundData" });

@@ -13,7 +13,7 @@ export function TxInspector({ hash }: { hash?: string }) {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Transaction inspector</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">
-          Paste any QIE mainnet transaction. Sentinel replays it with <span className="mono">debug_traceTransaction</span>, decodes every internal call, reconstructs the state it changed and flags anything security-relevant.
+          Paste any QIE mainnet transaction. Shadowfork replays it with <span className="mono">debug_traceTransaction</span>, decodes every internal call, reconstructs the state it changed and flags anything security-relevant.
         </p>
       </div>
       <SearchBar placeholder="0x… transaction hash" initial={hash ?? ""} pattern={HASH} onSubmit={(h) => (location.hash = `#/tx/${h}`)} />

@@ -1,5 +1,5 @@
 // Records every RPC response the engine tests need, so `npm test` replays them offline.
-process.env.SENTINEL_MODE = "record";
+process.env.SHADOWFORK_MODE = "record";
 const { QieRpc } = await import("../src/core/rpc.ts");
 const { replayTransaction } = await import("../src/engine/engine.ts");
 const { regress } = await import("../src/engine/regress.ts");

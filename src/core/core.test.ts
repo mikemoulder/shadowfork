@@ -126,7 +126,7 @@ describe("bytecode and compat", () => {
   });
   it("flags the Cancun artifact and passes the Shanghai one", () => {
     const cancun = JSON.parse(readFileSync("fixtures/artifacts/CancunVault.cancun.json", "utf8"));
-    const shanghai = JSON.parse(readFileSync("fixtures/artifacts/SentinelGuard.shanghai.json", "utf8"));
+    const shanghai = JSON.parse(readFileSync("fixtures/artifacts/TreasuryGuard.shanghai.json", "utf8"));
     const bad = checkBytecode(cancun.deployedBytecode);
     assert.equal(bad.ok, false);
     assert.deepEqual(bad.issues.map((i) => i.opcode).sort(), ["TLOAD", "TSTORE"]);

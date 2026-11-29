@@ -1,11 +1,11 @@
-# QIE Sentinel
+# Shadowfork
 
 **Security infrastructure for QIE developers: explain any mainnet transaction, risk-scan any contract, catch builds that will break on QIE before you deploy, and enforce on-chain limits that a monitoring alert can trigger.**
 
 Track: **Developer Infrastructure & Tooling** · Chain: **QIE mainnet (1990)** · No token required.
 
 ```text
-$ sentinel preflight artifacts/CancunVault.json
+$ shadowfork preflight artifacts/CancunVault.json
 FAIL CancunVault
   TSTORE (EIP-1153 transient storage) at pc 341: not supported on QIE
   TLOAD  (EIP-1153 transient storage) at pc 378: not supported on QIE
@@ -13,7 +13,7 @@ FAIL CancunVault
   live deploy dry-run on QIE: invalid opcode: opcode 0x5c not defined
 ```
 
-That contract compiles cleanly and passes every local test. On QIE mainnet it can never be deployed, because **QIE is a Shanghai-level EVM** and current `solc` targets Cancun by default. We found that by probing the chain, not from the docs, which do not mention it. Finding things like this is what Sentinel is for.
+That contract compiles cleanly and passes every local test. On QIE mainnet it can never be deployed, because **QIE is a Shanghai-level EVM** and current `solc` targets Cancun by default. We found that by probing the chain, not from the docs, which do not mention it. Finding things like this is what Shadowfork is for.
 
 ---
 
@@ -23,10 +23,10 @@ These are live results, reproducible with the commands shown:
 
 | Finding | How | Reproduce |
 |---|---|---|
-| **QIE/USD oracle stale for 34h**, XAUt/USD for 2.1 days, while BTC/ETH/SOL feeds update every 30 to 50 min | `latestRoundData()` plus each feed's own `AnswerUpdated` history, so "stale" is judged against the feed's observed heartbeat | `npm run sentinel -- oracles` |
-| **QUSDC's `DEFAULT_ADMIN_ROLE` is held by a single EOA** that can grant `MINTER_ROLE` | Deployment block found by binary search over archive state, then `RoleGranted` logs, then `hasRole()` checked at the current block | `npm run sentinel -- scan 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5` |
-| **QIE rejects `TSTORE`/`TLOAD`/`MCOPY`/`BLOBBASEFEE`** (Shanghai EVM) | Each opcode run in an `eth_call` with no target | `npm run sentinel -- probe` |
-| **`debug_traceTransaction` works on every public RPC; `debug_traceCall` does not**; tracer config must be a JSON *string*; `diffMode` and `withLog` are silently ignored | Live method probes | `npm run sentinel -- probe` |
+| **QIE/USD oracle stale for 34h**, XAUt/USD for 2.1 days, while BTC/ETH/SOL feeds update every 30 to 50 min | `latestRoundData()` plus each feed's own `AnswerUpdated` history, so "stale" is judged against the feed's observed heartbeat | `npm run shadowfork -- oracles` |
+| **QUSDC's `DEFAULT_ADMIN_ROLE` is held by a single EOA** that can grant `MINTER_ROLE` | Deployment block found by binary search over archive state, then `RoleGranted` logs, then `hasRole()` checked at the current block | `npm run shadowfork -- scan 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5` |
+| **QIE rejects `TSTORE`/`TLOAD`/`MCOPY`/`BLOBBASEFEE`** (Shanghai EVM) | Each opcode run in an `eth_call` with no target | `npm run shadowfork -- probe` |
+| **`debug_traceTransaction` works on every public RPC; `debug_traceCall` does not**; tracer config must be a JSON *string*; `diffMode` and `withLog` are silently ignored | Live method probes | `npm run shadowfork -- probe` |
 
 The QUSDC result is a centralization fact, not a vulnerability: it says who holds the keys. It is the question a protocol integrating QUSDC should be able to answer in one command.
 
@@ -45,19 +45,19 @@ The QUSDC result is a centralization fact, not a vulnerability: it says who hold
 | **Deploy Preflight** | Will this artifact run on QIE? Static opcode check plus a live deploy dry-run against mainnet state. Nothing is signed | `eth_call` with creation code |
 | **Live Monitor** | Indexes watched contracts, evaluates YAML policies, streams alerts with evidence, tracks oracle health | Paged `eth_getLogs`, SSE |
 | **Policies as code** | Strictly validated YAML with a canonical hash. Anchor it in `PolicyRegistry` and every alert becomes checkable against what was published | keccak256 of canonical JSON |
-| **SentinelGuard** | On-chain per-tx and daily limits plus a recipient allowlist for a treasury. A Sentinel alert can **pause** it, and the guardian key can do nothing else | Solidity, OpenZeppelin `Ownable2Step` |
-| **CLI + GitHub Action** | `sentinel tx / scan / preflight / oracles / probe / policy`, with `--fail-on high` gating for CI | Same core library |
+| **TreasuryGuard** | On-chain per-tx and daily limits plus a recipient allowlist for a treasury. A Shadowfork alert can **pause** it, and the guardian key can do nothing else | Solidity, OpenZeppelin `Ownable2Step` |
+| **CLI + GitHub Action** | `shadowfork tx / scan / preflight / oracles / probe / policy`, with `--fail-on high` gating for CI | Same core library |
 
 ## The response loop (verified end to end)
 
 ```text
-withdraw 1.5 from GuardedVault  -> SentinelGuard.check() refuses: Blocked(PER_TX_LIMIT), nothing moves
-Sentinel indexes Blocked        -> alert "SentinelGuard blocked a withdrawal: PER_TX_LIMIT" (rule guard-blocked, policy hash ...)
-liquidity-drop rule fires       -> pause_guard action -> SentinelGuard.pause(vault, alertId) signed by the guardian key
+withdraw 1.5 from GuardedVault  -> TreasuryGuard.check() refuses: Blocked(PER_TX_LIMIT), nothing moves
+Shadowfork indexes Blocked        -> alert "TreasuryGuard blocked a withdrawal: PER_TX_LIMIT" (rule guard-blocked, policy hash ...)
+liquidity-drop rule fires       -> pause_guard action -> TreasuryGuard.pause(vault, alertId) signed by the guardian key
 guardian tries unpause()        -> reverts. Only the owner (a multisig) can unpause, change limits or move funds
 ```
 
-`npm run e2e:local` runs that whole loop against a local chain and asserts every step. Off-chain alerts cannot reverse a finalized transaction. The guard can, because it runs inside the transaction, and Sentinel's only on-chain power is to pull the brake.
+`npm run e2e:local` runs that whole loop against a local chain and asserts every step. Off-chain alerts cannot reverse a finalized transaction. The guard can, because it runs inside the transaction, and Shadowfork's only on-chain power is to pull the brake.
 
 ## Quickstart
 
@@ -68,21 +68,21 @@ npm start                                   # http://localhost:8787, indexing QI
 ```
 
 ```bash
-npm run sentinel -- tx 0xee6ee0b21282d54ded2103a8878d5b6f49bb2ca27a51018b9973471154196ce0
-npm run sentinel -- scan 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5 --fail-on high
-npm run sentinel -- preflight fixtures/artifacts/CancunVault.cancun.json
-npm run sentinel -- oracles
-npm run sentinel -- probe
+npm run shadowfork -- tx 0xee6ee0b21282d54ded2103a8878d5b6f49bb2ca27a51018b9973471154196ce0
+npm run shadowfork -- scan 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5 --fail-on high
+npm run shadowfork -- preflight fixtures/artifacts/CancunVault.cancun.json
+npm run shadowfork -- oracles
+npm run shadowfork -- probe
 ```
 
-No API keys. Sentinel reads QIE mainnet through the public RPCs and fails over across `rpc1` to `rpc5`.
+No API keys. Shadowfork reads QIE mainnet through the public RPCs and fails over across `rpc1` to `rpc5`.
 
 ### Deploy the contracts to QIE mainnet
 
 ```bash
 npm run keys                     # creates deployer + pause-only guardian keys in .env (gitignored), prints addresses
 # send a little QIEV3 to the deployer address for gas
-npm run contracts:deploy:mainnet # PolicyRegistry, SentinelGuard, GuardedVault; anchors the default policy hash
+npm run contracts:deploy:mainnet # PolicyRegistry, TreasuryGuard, GuardedVault; anchors the default policy hash
 npm run contracts:demo:mainnet   # real allowed / blocked / paused withdrawals, for the monitor to pick up
 ```
 
@@ -91,7 +91,7 @@ npm run contracts:demo:mainnet   # real allowed / blocked / paused withdrawals, 
 ### Use it in CI
 
 ```yaml
-- uses: <owner>/qie-sentinel@main
+- uses: <owner>/shadowfork-qie@main
   with:
     artifacts: artifacts/contracts/Vault.sol/Vault.json   # fails on Cancun-only opcodes
     scan: "0xYourDeployedContract"                        # fails on high-severity findings
@@ -104,7 +104,7 @@ npm run contracts:demo:mainnet   # real allowed / blocked / paused withdrawals, 
 flowchart LR
   subgraph surfaces[Surfaces]
     UI[web/ dashboard]
-    CLI[src/cli sentinel]
+    CLI[src/cli shadowfork]
     GHA[action.yml CI gate]
   end
   subgraph core[src/core]
@@ -117,7 +117,7 @@ flowchart LR
   end
   SRV[src/server: API, indexer, SSE, SQLite]
   QIE[(QIE mainnet RPC 1..5)]
-  SOL[contracts/: PolicyRegistry, SentinelGuard, GuardedVault]
+  SOL[contracts/: PolicyRegistry, TreasuryGuard, GuardedVault]
   UI --> SRV --> core
   CLI --> core
   GHA --> CLI
@@ -150,7 +150,7 @@ Every box is a folder or a file. See [docs/architecture.md](docs/architecture.md
 ```text
 src/core/        chain seam, tracer, scanner, preflight, oracle, policy engine (shared by everything)
 src/server/      Fastify API, indexer loop, SQLite store, response actions, SSE
-src/cli/         the sentinel CLI
+src/cli/         the shadowfork CLI
 web/             React + Tailwind dashboard
 contracts/       Solidity (Shanghai target), Hardhat tests, deploy and demo scripts
 policies/        default mainnet policy and examples

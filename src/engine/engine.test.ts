@@ -32,14 +32,14 @@ describe("engine: independent re-execution of recorded mainnet transactions", ()
   }
 
   it("contract creation gas only matches with EIP-3860 OFF (QIE does not meter initcode)", async () => {
-    process.env.SENTINEL_EVM_RULES = "shanghai";
+    process.env.SHADOWFORK_EVM_RULES = "shanghai";
     try {
       const ours = await replayTransaction(rpc, CREATE, { tracer: "callTracer", tracerConfig: { withLog: false } }, { seedFromNode: false });
       const node = await rpc.call<CallFrameOut>("debug_traceTransaction", [CREATE, { tracer: "callTracer" }]);
       const diffs = diffTraces(ours.callTrace!, node);
       assert.ok(diffs.some((d) => d.includes("gasUsed")), "standard Shanghai rules should disagree with QIE");
     } finally {
-      delete process.env.SENTINEL_EVM_RULES;
+      delete process.env.SHADOWFORK_EVM_RULES;
     }
   });
 });

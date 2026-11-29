@@ -1,5 +1,5 @@
 {
-  "name": "qie-sentinel",
+  "name": "shadowfork-qie",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "node": ">=22.13"
   },
   "bin": {
-    "sentinel": "./bin/sentinel.mjs"
+    "shadowfork": "./bin/shadowfork.mjs"
   },
   "scripts": {
     "dev": "tsx watch src/server/main.ts",
@@ -18,7 +18,7 @@
     "build": "tsc --noEmit && vite build --config web/vite.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test src/core/*.test.ts src/engine/*.test.ts",
-    "sentinel": "tsx src/cli/main.ts",
+    "shadowfork": "tsx src/cli/main.ts",
     "contracts:test": "npm --prefix contracts test",
     "contracts:deploy:mainnet": "npm --prefix contracts run deploy:mainnet",
     "e2e:local": "tsx scripts/e2e-local.ts",

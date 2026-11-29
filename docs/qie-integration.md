@@ -1,10 +1,10 @@
 # QIE integration notes
 
-Everything here was measured against QIE mainnet (chain 1990) on 2026-11-29. `npm run sentinel -- probe` re-runs the checks.
+Everything here was measured against QIE mainnet (chain 1990) on 2026-11-29. `npm run shadowfork -- probe` re-runs the checks.
 
 ## RPC behaviour
 
-| Behaviour | Measured | What Sentinel does about it |
+| Behaviour | Measured | What Shadowfork does about it |
 |---|---|---|
 | `debug_traceTransaction` with `callTracer` and `prestateTracer` | Works on rpc1 to rpc5 | Core of the Tx Inspector |
 | `tracerConfig` must be a **JSON string** | An object returns `-32602 cannot unmarshal object into ... tracerConfig of type string` (Ethermint behaviour) | `rpc.ts` sends `JSON.stringify(config)` |
@@ -24,7 +24,7 @@ QIE mainnet accepts `PUSH0` (Shanghai) and `BASEFEE` (London), and rejects `TLOA
 
 - Compile with `evmVersion: "shanghai"` (our `contracts/hardhat.config.cjs` does).
 - `solc` 0.8.25 and later default to Cancun. OpenZeppelin 5.x's `ReentrancyGuardTransient` emits `TSTORE`/`TLOAD`, and Cancun builds can emit `MCOPY`.
-- `sentinel preflight` catches both, statically and with a live deploy dry-run.
+- `shadowfork preflight` catches both, statically and with a live deploy dry-run.
 
 ## Native components used
 
@@ -41,5 +41,5 @@ Contract addresses for QUSDC, WQIE and the QIEDEX pair were found by indexing ma
 ## Not integrated, and why
 
 - **QIE ID:** the keyed API requires emailing for a key; the public endpoints are rate-limited to 30/min. Not on the critical path.
-- **QIE Safe / multisig:** no developer documentation found. `SentinelGuard` uses `Ownable2Step`, so any multisig can be its owner.
+- **QIE Safe / multisig:** no developer documentation found. `TreasuryGuard` uses `Ownable2Step`, so any multisig can be its owner.
 - **QIE Wallet MCP:** QIE already ships one, so we did not build a competing MCP server.

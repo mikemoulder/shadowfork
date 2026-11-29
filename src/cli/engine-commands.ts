@@ -57,17 +57,17 @@ export async function runEngineCommand(cmd: string, pos: string[], flags: Map<st
     const { createProxy } = await import("../proxy/server.ts");
     const { app } = createProxy(rpc);
     await app.listen({ port: Number(process.env.PORT), host: process.env.HOST });
-    console.log(`${bold("Sentinel RPC for QIE")} on http://${process.env.HOST}:${process.env.PORT}  ${dim(`chain ${rpc.config.chainId}, upstream ${rpc.config.rpcUrls[0]}`)}`);
-    console.log(dim("  local: debug_traceCall, eth_simulateV1, eth_call+overrides, debug_traceTransaction(withLog|diffMode), sentinel_simulate, sentinel_replay"));
+    console.log(`${bold("Shadowfork RPC for QIE")} on http://${process.env.HOST}:${process.env.PORT}  ${dim(`chain ${rpc.config.chainId}, upstream ${rpc.config.rpcUrls[0]}`)}`);
+    console.log(dim("  local: debug_traceCall, eth_simulateV1, eth_call+overrides, debug_traceTransaction(withLog|diffMode), shadowfork_simulate, shadowfork_replay"));
     return new Promise(() => {});
   }
 
   if (cmd === "simulate") {
     const call: CallRequest = { from: f("from"), to: f("to"), data: f("data") ?? "0x", value: f("value"), gas: f("gas") };
-    if (!call.to && call.data === "0x") throw new Error("usage: sentinel simulate --from 0x.. --to 0x.. --data 0x.. [--value wei] [--gas N] [--block N]");
+    if (!call.to && call.data === "0x") throw new Error("usage: shadowfork simulate --from 0x.. --to 0x.. --data 0x.. [--value wei] [--gas N] [--block N]");
     const block = f("block") ? Number(f("block")) : await rpc.blockNumber();
     const overrides = f("balance") && call.from ? { [call.from]: { balance: "0x" + BigInt(f("balance")!).toString(16) } } : undefined;
-    const r = await traceCall(rpc, call, block, { tracer: "sentinelTracer", tracerConfig: { withLog: true } }, overrides, { profile: true });
+    const r = await traceCall(rpc, call, block, { tracer: "shadowforkTracer", tracerConfig: { withLog: true } }, overrides, { profile: true });
     if (ctx.json) return out({ ...r, assetChanges: await assetChanges(rpc, r.callTrace, r.logs), gas: gasAdvice(r.gasUsed, r.gasLimit) });
     console.log(bold(`\nSimulated on QIE mainnet state at block ${block}`) + dim(" (unsigned; nothing is sent)"));
     await printReport(ctx, r);
@@ -77,8 +77,8 @@ export async function runEngineCommand(cmd: string, pos: string[], flags: Map<st
 
   if (cmd === "replay") {
     const h = pos[1];
-    if (!h) throw new Error("usage: sentinel replay <hash> [--profile]");
-    const r = await replayTransaction(rpc, h, { tracer: "sentinelTracer", tracerConfig: { withLog: true } }, { profile: true, seedFromNode: !flags.has("independent") });
+    if (!h) throw new Error("usage: shadowfork replay <hash> [--profile]");
+    const r = await replayTransaction(rpc, h, { tracer: "shadowforkTracer", tracerConfig: { withLog: true } }, { profile: true, seedFromNode: !flags.has("independent") });
     const node = await rpc.call<CallFrameOut>("debug_traceTransaction", [h, { tracer: "callTracer" }]).catch(() => null);
     const diffs = node && r.callTrace ? diffTraces(r.callTrace, node) : ["node trace unavailable"];
     if (ctx.json) return out({ ...r, nodeAgreement: { matches: diffs.length === 0, differences: diffs } });
@@ -91,7 +91,7 @@ export async function runEngineCommand(cmd: string, pos: string[], flags: Map<st
 
   if (cmd === "regress") {
     const [address, candidate] = [pos[1], pos[2]];
-    if (!address || !candidate) throw new Error("usage: sentinel regress <address> <artifact.json | 0xRuntimeBytecode> [--limit 50] [--fail]");
+    if (!address || !candidate) throw new Error("usage: shadowfork regress <address> <artifact.json | 0xRuntimeBytecode> [--limit 50] [--fail]");
     const runtime = candidate.startsWith("0x") ? candidate : (() => {
       const a = JSON.parse(readFileSync(candidate, "utf8"));
       return typeof a.deployedBytecode === "string" ? a.deployedBytecode : a.deployedBytecode.object;

@@ -44,7 +44,7 @@ export interface StateOverride {
 }
 
 export interface TracerConfig {
-  tracer?: "callTracer" | "prestateTracer" | "sentinelTracer";
+  tracer?: "callTracer" | "prestateTracer" | "shadowforkTracer";
   tracerConfig?: { withLog?: boolean; diffMode?: boolean; onlyTopCall?: boolean } | string;
 }
 
@@ -70,10 +70,10 @@ export interface ExecutionReport {
  *   - NOT EIP-3860: with it, every contract creation costs exactly 2 gas per initcode word more than
  *     QIE charges, and QIE accepts initcode above the 49,152-byte limit.
  *   - NOT EIP-3651: BALANCE(COINBASE) costs 2,606 gas on QIE (cold), not 106.
- * Override with SENTINEL_EVM_RULES=shanghai to compare.
+ * Override with SHADOWFORK_EVM_RULES=shanghai to compare.
  */
 export function qieCommon(chainId = 1990): Common {
-  if (process.env.SENTINEL_EVM_RULES === "shanghai") return createCustomCommon({ chainId, name: "qie" }, Mainnet, { hardfork: Hardfork.Shanghai });
+  if (process.env.SHADOWFORK_EVM_RULES === "shanghai") return createCustomCommon({ chainId, name: "qie" }, Mainnet, { hardfork: Hardfork.Shanghai });
   return createCustomCommon({ chainId, name: "qie" }, Mainnet, { hardfork: Hardfork.Paris, eips: [3855] });
 }
 
@@ -186,8 +186,8 @@ export class Fork {
     if (callTrace) collectTouched(callTrace, touched);
     let pState: ExecutionReport["prestate"];
     let diff: ExecutionReport["diff"];
-    if (opts.trace?.tracer === "prestateTracer" || opts.trace?.tracer === "sentinelTracer") {
-      if (cfg.diffMode || opts.trace.tracer === "sentinelTracer") diff = (await prestate(this.state, pre, true, new Set())) as ExecutionReport["diff"];
+    if (opts.trace?.tracer === "prestateTracer" || opts.trace?.tracer === "shadowforkTracer") {
+      if (cfg.diffMode || opts.trace.tracer === "shadowforkTracer") diff = (await prestate(this.state, pre, true, new Set())) as ExecutionReport["diff"];
       if (!cfg.diffMode) pState = (await prestate(this.state, pre, false, new Set())) as ExecutionReport["prestate"];
     }
     return {

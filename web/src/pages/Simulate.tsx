@@ -61,7 +61,7 @@ export function Simulate() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Simulate an unsigned transaction</h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">
-          Runs in Sentinel's EVM on current QIE mainnet state, fetched lazily from the archive RPC. Nothing is signed or sent. This is <span className="mono">sentinel_simulate</span> on the RPC endpoint; <span className="mono">debug_traceCall</span> returns the same trace in geth format.
+          Runs in Shadowfork's EVM on current QIE mainnet state, fetched lazily from the archive RPC. Nothing is signed or sent. This is <span className="mono">shadowfork_simulate</span> on the RPC endpoint; <span className="mono">debug_traceCall</span> returns the same trace in geth format.
         </p>
       </div>
       <div className="flex flex-wrap gap-2 text-sm">

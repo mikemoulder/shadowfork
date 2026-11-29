@@ -54,7 +54,7 @@ export function App() {
               <path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="var(--color-signal)" />
               <path d="m11 16 3.5 3.5L21.5 12" stroke="var(--color-ink)" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <span className="text-[15px] font-semibold tracking-tight">QIE Sentinel</span>
+            <span className="text-[15px] font-semibold tracking-tight">Shadowfork</span>
           </a>
           <nav className="flex gap-1 overflow-x-auto text-[13px]">
             {NAV.map((n) => (
@@ -86,7 +86,7 @@ export function App() {
         {page === "alert" && route[1] && <AlertPage id={route[1]} />}
       </main>
       <footer className="mx-auto max-w-7xl px-5 pb-10 text-xs text-faint">
-        A local EVM over QIE's archive state, verified transaction by transaction against the QIE node. JSON-RPC endpoint at <span className="mono">/rpc</span>. Sentinel never signs anything except an optional, pause-only guardian action.
+        A local EVM over QIE's archive state, verified transaction by transaction against the QIE node. JSON-RPC endpoint at <span className="mono">/rpc</span>. Shadowfork never signs anything except an optional, pause-only guardian action.
       </footer>
     </div>
   );

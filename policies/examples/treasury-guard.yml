@@ -1,4 +1,4 @@
-# Policy for a protocol treasury protected on-chain by SentinelGuard.
+# Policy for a protocol treasury protected on-chain by TreasuryGuard.
 # Fill in your GuardedVault address after deploying contracts/ (see README).
 version: 1
 name: treasury-guard

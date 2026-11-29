@@ -132,7 +132,7 @@ export async function evaluateEvent(
           const reason = bytes32Text(a.reason);
           const native = BigInt(a.token ?? 0) === 0n;
           const amt = native ? `${formatUnits(BigInt(a.amount), 18)} native` : `${a.amount} of token ${a.token}`;
-          push(`SentinelGuard blocked a withdrawal: ${reason}`, `${labelFor(a.account) ?? a.account} tried to send ${amt} to ${a.to}. Refused on-chain; no funds moved.`);
+          push(`TreasuryGuard blocked a withdrawal: ${reason}`, `${labelFor(a.account) ?? a.account} tried to send ${amt} to ${a.to}. Refused on-chain; no funds moved.`);
         }
         break;
       case "unlimited_approval":

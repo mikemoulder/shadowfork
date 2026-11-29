@@ -30,14 +30,14 @@ export function Landing() {
           Simulate, trace and regression-test any transaction on QIE mainnet before it is real.
         </h1>
         <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-muted">
-          QIE's public nodes cannot trace an unsigned transaction. Sentinel runs its own EVM against QIE's archive state, matched to QIE's actual rules, and exposes it as a drop-in JSON-RPC endpoint. Point Foundry, Hardhat, viem or ethers at it and nothing else changes.
+          QIE's public nodes cannot trace an unsigned transaction. Shadowfork runs its own EVM against QIE's archive state, matched to QIE's actual rules, and exposes it as a drop-in JSON-RPC endpoint. Point Foundry, Hardhat, viem or ethers at it and nothing else changes.
         </p>
         <div className="mt-6 grid gap-3 lg:grid-cols-2">
           <pre className="mono overflow-x-auto rounded-xl border border-line bg-panel p-4 text-[12.5px] leading-relaxed text-muted">{`# the QIE node
 $ cast call --trace --rpc-url https://rpc1mainnet.qie.digital ...
 `}<span className="text-crit">{`Error: the method debug_traceCall does not exist/is not available`}</span>{`
 
-# same command through Sentinel
+# same command through Shadowfork
 $ cast call --trace --rpc-url ${endpoint} ...
 `}<span className="text-ok">{`Traces:
   [103149] Router::swapExactETHForTokens(...)
@@ -79,7 +79,7 @@ const trace = await qie.request({
         <Panel className="lg:col-span-3" title="What the QIE node does vs. this endpoint" pad={false}>
           <table className="w-full text-left text-[13px]">
             <thead className="text-[11px] uppercase tracking-wider text-faint">
-              <tr><th className="px-4 py-2 font-normal">Capability</th><th className="px-2 py-2 font-normal">QIE public RPC</th><th className="px-4 py-2 font-normal">Sentinel</th></tr>
+              <tr><th className="px-4 py-2 font-normal">Capability</th><th className="px-2 py-2 font-normal">QIE public RPC</th><th className="px-4 py-2 font-normal">Shadowfork</th></tr>
             </thead>
             <tbody className="divide-y divide-line">
               {ROWS.map(([a, b, c]) => (

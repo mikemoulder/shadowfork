@@ -2,7 +2,7 @@
 
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 
-/** Every claim Sentinel makes points at something a reader can check on-chain. */
+/** Every claim Shadowfork makes points at something a reader can check on-chain. */
 export type Evidence =
   | { kind: "tx"; hash: string }
   | { kind: "frame"; path: string; hash: string }

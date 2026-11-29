@@ -34,7 +34,7 @@ export interface RuntimeStatus {
   running: boolean;
 }
 
-export class Sentinel extends EventEmitter {
+export class Monitor extends EventEmitter {
   policies: { compiled: CompiledPolicy; version: number; source: string }[] = [];
   oracles: OracleStatus[] = [];
   liq = new LiquidityWindow();
@@ -44,7 +44,7 @@ export class Sentinel extends EventEmitter {
   private ticking = false;
   private blockTs = new Map<number, number>();
   private priceCache = new Map<string, { at: number; q: { price: number; updatedAt: number } | null }>();
-  readonly backfillBlocks = Number(process.env.SENTINEL_BACKFILL_BLOCKS || 20_000);
+  readonly backfillBlocks = Number(process.env.SHADOWFORK_BACKFILL_BLOCKS || 20_000);
 
   constructor(public rpc: QieRpc, public store: Store) {
     super();
@@ -85,7 +85,7 @@ export class Sentinel extends EventEmitter {
   }
 
   // ── Loop ──
-  start(intervalMs = Number(process.env.SENTINEL_POLL_MS || 4000)) {
+  start(intervalMs = Number(process.env.SHADOWFORK_POLL_MS || 4000)) {
     this.status.running = true;
     void this.resolveLabels();
     const loop = async () => {
@@ -95,7 +95,7 @@ export class Sentinel extends EventEmitter {
     void loop();
     const sweep = async () => {
       await this.sweepOracles();
-      if (this.status.running) this.oracleTimer = setTimeout(sweep, Number(process.env.SENTINEL_ORACLE_MS || 120_000));
+      if (this.status.running) this.oracleTimer = setTimeout(sweep, Number(process.env.SHADOWFORK_ORACLE_MS || 120_000));
     };
     void sweep();
   }

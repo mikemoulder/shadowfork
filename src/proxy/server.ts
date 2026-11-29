@@ -1,4 +1,4 @@
-// Sentinel RPC: a drop-in JSON-RPC endpoint for QIE that adds what the public nodes lack.
+// Shadowfork RPC: a drop-in JSON-RPC endpoint for QIE that adds what the public nodes lack.
 //
 // Point Foundry, Hardhat, viem, ethers or a wallet at it instead of rpc1mainnet.qie.digital:
 //
@@ -7,8 +7,8 @@
 //   eth_call (3rd param)       state overrides, executed locally
 //   debug_traceTransaction     callTracer withLog and prestateTracer diffMode actually work
 //                              (QIE nodes silently ignore both); tracerConfig may be an object
-//   sentinel_simulate          rich report: trace, asset changes, gas advice, profile
-//   sentinel_replay            re-execute a mined tx locally, with the same report
+//   shadowfork_simulate          rich report: trace, asset changes, gas advice, profile
+//   shadowfork_replay            re-execute a mined tx locally, with the same report
 //   everything else            forwarded to QIE with endpoint failover (batches supported)
 
 import Fastify from "fastify";
@@ -80,10 +80,10 @@ export function createProxy(rpc = new QieRpc(chainConfig(), "live")) {
       return r.returnValue;
     },
 
-    async sentinel_simulate([call, tag, opts]) {
+    async shadowfork_simulate([call, tag, opts]) {
       const o = (opts ?? {}) as { stateOverrides?: Record<string, StateOverride>; profile?: boolean };
       const block = await blockNum(tag);
-      const r = await traceCall(rpc, call as CallRequest, block, { tracer: "sentinelTracer", tracerConfig: { withLog: true } }, o.stateOverrides, { profile: o.profile ?? true });
+      const r = await traceCall(rpc, call as CallRequest, block, { tracer: "shadowforkTracer", tracerConfig: { withLog: true } }, o.stateOverrides, { profile: o.profile ?? true });
       return {
         block,
         status: r.status,
@@ -99,13 +99,13 @@ export function createProxy(rpc = new QieRpc(chainConfig(), "live")) {
       };
     },
 
-    async sentinel_replay([hash, opts]) {
+    async shadowfork_replay([hash, opts]) {
       const o = (opts ?? {}) as { profile?: boolean };
-      const r = await replayTransaction(rpc, hash as string, { tracer: "sentinelTracer", tracerConfig: { withLog: true } }, { profile: o.profile ?? true });
+      const r = await replayTransaction(rpc, hash as string, { tracer: "shadowforkTracer", tracerConfig: { withLog: true } }, { profile: o.profile ?? true });
       return { ...r, gas: gasAdvice(r.gasUsed, r.gasLimit), assetChanges: await assetChanges(rpc, r.callTrace, r.logs) };
     },
 
-    async sentinel_capabilities() {
+    async shadowfork_capabilities() {
       return {
         chainId: rpc.config.chainId,
         upstream: rpc.config.rpcUrls,
@@ -142,7 +142,7 @@ export function createProxy(rpc = new QieRpc(chainConfig(), "live")) {
     const body = req.body as Req | Req[];
     return Array.isArray(body) ? Promise.all(body.map(handle)) : handle(body);
   });
-  app.get("/", async () => ({ name: "Sentinel RPC for QIE", chainId: rpc.config.chainId, methods: Object.keys(local), docs: "POST JSON-RPC here" }));
+  app.get("/", async () => ({ name: "Shadowfork RPC for QIE", chainId: rpc.config.chainId, methods: Object.keys(local), docs: "POST JSON-RPC here" }));
   return { app, handle, stats, rpc };
 }
 
@@ -152,5 +152,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.PORT || 8545);
   const { app, rpc } = createProxy();
   await app.listen({ port, host: process.env.HOST || "127.0.0.1" });
-  console.log(`Sentinel RPC for QIE (chain ${rpc.config.chainId}) on http://${process.env.HOST || "127.0.0.1"}:${port}  -> upstream ${rpc.config.rpcUrls[0]}`);
+  console.log(`Shadowfork RPC for QIE (chain ${rpc.config.chainId}) on http://${process.env.HOST || "127.0.0.1"}:${port}  -> upstream ${rpc.config.rpcUrls[0]}`);
 }

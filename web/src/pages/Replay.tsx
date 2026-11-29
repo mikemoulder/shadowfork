@@ -23,7 +23,7 @@ export function Replay({ hash }: { hash?: string }) {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Replay a mined transaction</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted">Re-executes the transaction in Sentinel's EVM from its exact pre-state, then diffs every call frame, output and gas figure against the QIE node's own trace. This is the check that keeps the engine honest.</p>
+        <p className="mt-1 max-w-3xl text-sm text-muted">Re-executes the transaction in Shadowfork's EVM from its exact pre-state, then diffs every call frame, output and gas figure against the QIE node's own trace. This is the check that keeps the engine honest.</p>
       </div>
       <SearchBar placeholder="0x… transaction hash" initial={hash ?? ""} pattern={HASH} button="Replay" onSubmit={(h) => (location.hash = `#/replay/${h}`)} />
       {!hash && <p className="text-sm text-muted">Try <a className="mono text-signal" href="#/replay/0xee6ee0b21282d54ded2103a8878d5b6f49bb2ca27a51018b9973471154196ce0">a QIEDEX swap</a> or <a className="mono text-signal" href="#/replay/0xf4e11f3f34c4e8dafa89cee34ab3744e81532845807af9667e55e725e0a20a4c">a factory that deploys two contracts</a>.</p>}

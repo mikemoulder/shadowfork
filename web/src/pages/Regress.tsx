@@ -130,7 +130,7 @@ export function Regress() {
             </ul>
           </Panel>
           <pre className="mono overflow-x-auto rounded-xl border border-line bg-panel p-4 text-[12px] text-muted">{`# the same check in CI: exit code 1 on any behaviour change
-npx sentinel regress ${address} artifacts/contracts/Token.sol/Token.json --limit ${limit} --fail`}</pre>
+npx shadowfork regress ${address} artifacts/contracts/Token.sol/Token.json --limit ${limit} --fail`}</pre>
         </div>
       )}
     </div>

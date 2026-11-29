@@ -1,6 +1,6 @@
 // Resolve selectors that are not in the local ABI. Local first; an optional lookup against
 // the public OpenChain signature database (only the 4-byte selector is sent), cached in memory.
-// Disable with SENTINEL_SIGNATURE_LOOKUP=0.
+// Disable with SHADOWFORK_SIGNATURE_LOOKUP=0.
 
 import { decodeFunctionData, toFunctionSelector, type AbiFunction } from "viem";
 import { FUNCTIONS_ABI } from "./abi.ts";
@@ -19,7 +19,7 @@ export async function lookupSignature(selector: string): Promise<string | undefi
   const sel = selector.toLowerCase();
   const l = localSignature(sel);
   if (l) return l;
-  if (process.env.SENTINEL_SIGNATURE_LOOKUP === "0" || process.env.SENTINEL_MODE === "fixture") return undefined;
+  if (process.env.SHADOWFORK_SIGNATURE_LOOKUP === "0" || process.env.SHADOWFORK_MODE === "fixture") return undefined;
   if (remote.has(sel)) return remote.get(sel) ?? undefined;
   try {
     const res = await fetch(`https://api.openchain.xyz/signature-database/v1/lookup?function=${sel}&filter=true`, {

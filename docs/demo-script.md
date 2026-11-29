@@ -5,4 +5,4 @@
 3. **Contract Scan** QUSDC: grade B, `DEFAULT_ADMIN_ROLE` held by one EOA, verified with `hasRole()` at the current block, deployment block found by binary search over archive state.
 4. **Deploy Preflight**: click the Cancun sample. TSTORE/TLOAD flagged, then the live dry-run: QIE itself answers `invalid opcode 0x5c`. Click the Shanghai sample: pass. "This contract passes every local test and still can't deploy on QIE."
 5. **Policies**: edit a threshold and the hash changes; reorder keys and it doesn't. Point at the anchor line (registry verification).
-6. **Terminal**: `npm run e2e:local` shows the guard blocking, the alert, the guardian pause, and the guardian's `unpause()` being refused. Close on `sentinel scan ... --fail-on high` as a CI gate.
+6. **Terminal**: `npm run e2e:local` shows the guard blocking, the alert, the guardian pause, and the guardian's `unpause()` being refused. Close on `shadowfork scan ... --fail-on high` as a CI gate.

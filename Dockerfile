@@ -8,7 +8,7 @@ RUN npx vite build --config web/vite.config.ts
 
 FROM node:22-slim
 WORKDIR /app
-ENV NODE_ENV=production PORT=8787 SENTINEL_DB=/data/sentinel.db
+ENV NODE_ENV=production PORT=8787 SHADOWFORK_DB=/data/shadowfork.db
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=build /app/web/dist ./web/dist

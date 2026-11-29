@@ -28,4 +28,4 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm ci --prefix contracts && npm --prefix contracts run build
-      - run: npx tsx src/cli/main.ts preflight contracts/artifacts/contracts/PolicyRegistry.sol/PolicyRegistry.json contracts/artifacts/contracts/SentinelGuard.sol/SentinelGuard.json contracts/artifacts/contracts/GuardedVault.sol/GuardedVault.json
+      - run: npx tsx src/cli/main.ts preflight contracts/artifacts/contracts/PolicyRegistry.sol/PolicyRegistry.json contracts/artifacts/contracts/TreasuryGuard.sol/TreasuryGuard.json contracts/artifacts/contracts/GuardedVault.sol/GuardedVault.json

@@ -2,7 +2,7 @@
 pragma solidity 0.8.24;
 
 /// @title PolicyRegistry
-/// @notice Append-only log of security policy versions. Sentinel hashes each YAML policy
+/// @notice Append-only log of security policy versions. Shadowfork hashes each YAML policy
 ///         canonically (keccak256 of sorted-key JSON) and publishes the hash here. Every
 ///         alert carries (policyId, version, contentHash), so anyone can check that the
 ///         rule that fired was published, unchanged, before the alert was raised.

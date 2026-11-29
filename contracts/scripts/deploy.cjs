@@ -1,9 +1,9 @@
-// Deploys PolicyRegistry, SentinelGuard and GuardedVault, then anchors the default policy.
+// Deploys PolicyRegistry, TreasuryGuard and GuardedVault, then anchors the default policy.
 //
 //   npm --prefix contracts run deploy:mainnet     (needs DEPLOYER_PRIVATE_KEY with QIEV3 for gas)
 //
 // Optional env:
-//   SENTINEL_GUARDIAN   address allowed to pause (Sentinel's guardian key). Default: none.
+//   SHADOWFORK_GUARDIAN   address allowed to pause (Shadowfork's guardian key). Default: none.
 //   GUARD_OWNER         final owner of the guard (a multisig). Default: deployer.
 //   POLICY_URI          where the policy text lives. Default: the repo path.
 
@@ -34,10 +34,10 @@ async function main() {
   };
 
   const registry = await deploy("PolicyRegistry");
-  const guard = await deploy("SentinelGuard", [deployer.address]);
+  const guard = await deploy("TreasuryGuard", [deployer.address]);
   const vault = await deploy("GuardedVault", [deployer.address, await guard.getAddress()]);
 
-  // Anchor the default policy: same canonical hash the Sentinel engine computes.
+  // Anchor the default policy: same canonical hash the Shadowfork engine computes.
   const repo = path.resolve(__dirname, "../..");
   const policyFile = path.join(repo, "policies/qie-ecosystem.yml");
   const hashJson = execFileSync("npx", ["tsx", "src/cli/main.ts", "policy", "hash", policyFile, "--json"], { cwd: repo, encoding: "utf8" });
@@ -53,11 +53,11 @@ async function main() {
   await ltx.wait();
   out.txs.setLimits = ltx.hash;
 
-  if (process.env.SENTINEL_GUARDIAN) {
-    const g = await guard.setGuardian(process.env.SENTINEL_GUARDIAN, true);
+  if (process.env.SHADOWFORK_GUARDIAN) {
+    const g = await guard.setGuardian(process.env.SHADOWFORK_GUARDIAN, true);
     await g.wait();
     out.txs.setGuardian = g.hash;
-    console.log(`guardian set      ${process.env.SENTINEL_GUARDIAN}`);
+    console.log(`guardian set      ${process.env.SHADOWFORK_GUARDIAN}`);
   }
   if (process.env.GUARD_OWNER && process.env.GUARD_OWNER.toLowerCase() !== deployer.address.toLowerCase()) {
     const t = await guard.transferOwnership(process.env.GUARD_OWNER); // Ownable2Step: new owner must accept

@@ -18,7 +18,7 @@ export function Scanner({ address }: { address?: string }) {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Contract risk scan</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">
-          Works without verified source: reads bytecode, EIP-1967 proxy slots, ownership and live state on QIE mainnet, then reports who can change what. The same scan runs in CI with <span className="mono">sentinel scan --fail-on high</span>.
+          Works without verified source: reads bytecode, EIP-1967 proxy slots, ownership and live state on QIE mainnet, then reports who can change what. The same scan runs in CI with <span className="mono">shadowfork scan --fail-on high</span>.
         </p>
       </div>
       <SearchBar placeholder="0x… contract address" initial={address ?? ""} pattern={ADDR} button="Scan" onSubmit={(a) => (location.hash = `#/scan/${a}`)} />
