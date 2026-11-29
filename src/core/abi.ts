@@ -110,7 +110,7 @@ export const PRIVILEGED_SELECTORS: Record<string, { sig: string; why: string; we
 export const ROLE_NAMES: Record<string, string> = {
   ["0x" + "00".repeat(32)]: "DEFAULT_ADMIN_ROLE",
   ...Object.fromEntries(
-    ["MINTER_ROLE", "PAUSER_ROLE", "UPGRADER_ROLE", "BURNER_ROLE", "OPERATOR_ROLE", "GUARDIAN_ROLE", "ADMIN_ROLE"].map((r) => [
+    ["MINTER_ROLE", "PAUSER_ROLE", "UPGRADER_ROLE", "BURNER_ROLE", "OPERATOR_ROLE", "GUARDIAN_ROLE", "ADMIN_ROLE", "VAULT_ROLE", "BRIDGE_ROLE", "ORACLE_ROLE", "KEEPER_ROLE", "MANAGER_ROLE", "FREEZER_ROLE", "BLACKLISTER_ROLE"].map((r) => [
       keccak256(toBytes(r)),
       r,
     ]),
