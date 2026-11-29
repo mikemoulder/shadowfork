@@ -20,8 +20,10 @@ import { scanContract } from "../core/scan.ts";
 import { explainTransaction } from "../core/trace.ts";
 import { formatUnits } from "../core/tokens.ts";
 import type { Frame, Severity } from "../core/types.ts";
+import { ENGINE_COMMANDS, runEngineCommand } from "./engine-commands.ts";
 
 const argv = process.argv.slice(2);
+const BOOLEAN_FLAGS = new Set(["json", "offline", "profile", "diff", "fail"]);
 const flags = new Map<string, string | true>();
 const pos: string[] = [];
 for (let i = 0; i < argv.length; i++) {
@@ -29,7 +31,7 @@ for (let i = 0; i < argv.length; i++) {
   if (a.startsWith("--")) {
     const [k, v] = a.slice(2).split("=");
     if (v !== undefined) flags.set(k, v);
-    else if (argv[i + 1] && !argv[i + 1].startsWith("--") && ["fail-on", "network", "block", "from"].includes(k)) flags.set(k, argv[++i]);
+    else if (argv[i + 1] && !argv[i + 1].startsWith("--") && !BOOLEAN_FLAGS.has(k)) flags.set(k, argv[++i]);
     else flags.set(k, true);
   } else pos.push(a);
 }
@@ -57,6 +59,7 @@ function short(v: string) {
 
 async function main() {
   const cmd = pos[0];
+  if (ENGINE_COMMANDS.has(cmd)) return runEngineCommand(cmd, pos, flags, { json, rpc: rpcFor(), printTree });
   switch (cmd) {
     case "tx": {
       const hash = pos[1];
@@ -208,6 +211,17 @@ async function main() {
     default:
       console.log(`QIE Sentinel CLI
 
+  Execution engine (local EVM over QIE archive state):
+  sentinel rpc [--port 8545]                 RPC endpoint: debug_traceCall, eth_simulateV1, overrides; forwards the rest
+  sentinel simulate --from A --to B --data 0x.. [--value wei] [--block N]
+                                             trace an unsigned tx: call tree, asset changes, gas advice
+  sentinel replay <hash> [--profile]         re-execute a mined tx locally and diff it against the node
+  sentinel regress <address> <artifact.json|0xRuntime> [--limit 50] [--fail]
+                                             replay real history against candidate code; exit 1 on behaviour change
+  sentinel gas-audit [--blocks 2000]         what QIE's half-the-limit fee floor costs senders
+  sentinel verify [--count 30]               differential check of the engine against the QIE node
+
+  Analysis:
   sentinel tx <hash>                         explain a mined transaction
   sentinel scan <address> [--fail-on high]   risk-scan a deployed contract (CI gate)
   sentinel preflight <artifact.json...>      will this build run on QIE? (opcodes + live deploy dry-run)

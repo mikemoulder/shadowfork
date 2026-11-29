@@ -43,7 +43,7 @@ function stringify(v: unknown): string {
   return String(v);
 }
 
-async function buildFrame(f: CallFrame, path: string, depth: number): Promise<Frame> {
+export async function buildFrame(f: CallFrame, path: string, depth: number): Promise<Frame> {
   const dec = await decodeCall(f.input);
   const children = await Promise.all((f.calls ?? []).map((c, i) => buildFrame(c, `${path}.${i}`, depth + 1)));
   return {
