@@ -1,0 +1,156 @@
+// Sentinel RPC: a drop-in JSON-RPC endpoint for QIE that adds what the public nodes lack.
+//
+// Point Foundry, Hardhat, viem, ethers or a wallet at it instead of rpc1mainnet.qie.digital:
+//
+//   debug_traceCall            trace an UNSIGNED transaction (QIE nodes: -32601 not available)
+//   eth_simulateV1             multi-call simulation with state and block overrides
+//   eth_call (3rd param)       state overrides, executed locally
+//   debug_traceTransaction     callTracer withLog and prestateTracer diffMode actually work
+//                              (QIE nodes silently ignore both); tracerConfig may be an object
+//   sentinel_simulate          rich report: trace, asset changes, gas advice, profile
+//   sentinel_replay            re-execute a mined tx locally, with the same report
+//   everything else            forwarded to QIE with endpoint failover (batches supported)
+
+import Fastify from "fastify";
+import { chainConfig } from "../core/chain.ts";
+import { QieRpc, RpcError } from "../core/rpc.ts";
+import { replayTransaction, traceCall, type CallRequest, type StateOverride, type TracerConfig } from "../engine/engine.ts";
+import { assetChanges, gasAdvice, simulateV1 } from "../engine/simulate.ts";
+
+type Req = { jsonrpc: "2.0"; id: number | string | null; method: string; params?: unknown[] };
+
+export interface ProxyStats {
+  started: number;
+  local: Record<string, number>;
+  forwarded: number;
+  errors: number;
+}
+
+export function createProxy(rpc = new QieRpc(chainConfig(), "live")) {
+  const stats: ProxyStats = { started: Date.now(), local: {}, forwarded: 0, errors: 0 };
+
+  async function blockNum(tag: unknown): Promise<number> {
+    if (tag === undefined || tag === null || tag === "latest" || tag === "pending" || tag === "safe" || tag === "finalized") return rpc.blockNumber();
+    if (typeof tag === "object" && tag && "blockNumber" in tag) return Number((tag as { blockNumber: string }).blockNumber);
+    if (typeof tag === "string" && tag.startsWith("0x") && tag.length === 66) {
+      const b = await rpc.call<{ number: string }>("eth_getBlockByHash", [tag, false]);
+      return Number(b.number);
+    }
+    return Number(tag);
+  }
+
+  function normTrace(cfg: unknown): TracerConfig & { stateOverrides?: Record<string, StateOverride> } {
+    const c = (cfg ?? {}) as Record<string, unknown>;
+    const tc = typeof c.tracerConfig === "string" ? JSON.parse(c.tracerConfig as string) : (c.tracerConfig ?? {});
+    return { tracer: (c.tracer as TracerConfig["tracer"]) ?? "callTracer", tracerConfig: tc, stateOverrides: c.stateOverrides as Record<string, StateOverride> | undefined };
+  }
+
+  function shape(r: Awaited<ReturnType<typeof traceCall>>, tracer?: string) {
+    if (tracer === "prestateTracer") return r.diff ?? r.prestate;
+    return r.callTrace;
+  }
+
+  const local: Record<string, (p: unknown[]) => Promise<unknown>> = {
+    async debug_traceCall([call, tag, cfg]) {
+      const t = normTrace(cfg);
+      const r = await traceCall(rpc, call as CallRequest, await blockNum(tag), t, t.stateOverrides);
+      return shape(r, t.tracer);
+    },
+
+    async debug_traceTransaction([hash, cfg]) {
+      const t = normTrace(cfg);
+      const wantsLocal = t.tracer === "prestateTracer" ? !!(t.tracerConfig as { diffMode?: boolean }).diffMode : !!(t.tracerConfig as { withLog?: boolean }).withLog;
+      if (!wantsLocal) {
+        // The node handles this case correctly once the config is a string.
+        return rpc.call("debug_traceTransaction", [hash, { ...(cfg as object), tracerConfig: JSON.stringify(t.tracerConfig ?? {}) }]);
+      }
+      const r = await replayTransaction(rpc, hash as string, t);
+      return t.tracer === "prestateTracer" ? r.diff : r.callTrace;
+    },
+
+    async eth_simulateV1([payload, tag]) {
+      return simulateV1(rpc, payload as never, await blockNum(tag));
+    },
+
+    async eth_call(p) {
+      const [call, tag, overrides] = p as [CallRequest, unknown, Record<string, StateOverride> | undefined];
+      if (!overrides) return FORWARD;
+      const r = await traceCall(rpc, call, await blockNum(tag), { tracer: "callTracer" }, overrides);
+      if (r.status !== "success") throw new RpcError(r.revertReason ? `execution reverted: ${r.revertReason}` : (r.error ?? "execution reverted"), 3, r.returnValue);
+      return r.returnValue;
+    },
+
+    async sentinel_simulate([call, tag, opts]) {
+      const o = (opts ?? {}) as { stateOverrides?: Record<string, StateOverride>; profile?: boolean };
+      const block = await blockNum(tag);
+      const r = await traceCall(rpc, call as CallRequest, block, { tracer: "sentinelTracer", tracerConfig: { withLog: true } }, o.stateOverrides, { profile: o.profile ?? true });
+      return {
+        block,
+        status: r.status,
+        error: r.error,
+        revertReason: r.revertReason,
+        returnValue: r.returnValue,
+        gas: gasAdvice(r.gasUsed, Number((call as CallRequest).gas ?? r.gasLimit)),
+        assetChanges: await assetChanges(rpc, r.callTrace, r.logs),
+        trace: r.callTrace,
+        stateDiff: r.diff,
+        profile: r.profile,
+        fork: r.fork,
+      };
+    },
+
+    async sentinel_replay([hash, opts]) {
+      const o = (opts ?? {}) as { profile?: boolean };
+      const r = await replayTransaction(rpc, hash as string, { tracer: "sentinelTracer", tracerConfig: { withLog: true } }, { profile: o.profile ?? true });
+      return { ...r, gas: gasAdvice(r.gasUsed, r.gasLimit), assetChanges: await assetChanges(rpc, r.callTrace, r.logs) };
+    },
+
+    async sentinel_capabilities() {
+      return {
+        chainId: rpc.config.chainId,
+        upstream: rpc.config.rpcUrls,
+        local: Object.keys(local),
+        evmRules: "paris + EIP-3855 (PUSH0); no EIP-3860, no EIP-3651, no EIP-1153/5656 (measured on QIE mainnet)",
+        feeModel: "charged = max(gasUsed, gasLimit / 2)",
+        stats,
+      };
+    },
+  };
+
+  async function handle(req: Req): Promise<unknown> {
+    const fn = local[req.method];
+    try {
+      if (fn) {
+        const out = await fn(req.params ?? []);
+        if (out !== FORWARD) {
+          stats.local[req.method] = (stats.local[req.method] ?? 0) + 1;
+          return { jsonrpc: "2.0", id: req.id, result: out };
+        }
+      }
+      stats.forwarded++;
+      const result = await rpc.call(req.method, req.params ?? []);
+      return { jsonrpc: "2.0", id: req.id, result };
+    } catch (e) {
+      stats.errors++;
+      const err = e as RpcError;
+      return { jsonrpc: "2.0", id: req.id, error: { code: typeof err.code === "number" && err.code !== -1 ? err.code : -32000, message: err.message, ...(err.data ? { data: err.data } : {}) } };
+    }
+  }
+
+  const app = Fastify({ logger: false, bodyLimit: 8 * 1024 * 1024 });
+  app.post("/", async (req) => {
+    const body = req.body as Req | Req[];
+    return Array.isArray(body) ? Promise.all(body.map(handle)) : handle(body);
+  });
+  app.get("/", async () => ({ name: "Sentinel RPC for QIE", chainId: rpc.config.chainId, methods: Object.keys(local), docs: "POST JSON-RPC here" }));
+  return { app, handle, stats, rpc };
+}
+
+const FORWARD = Symbol("forward");
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const port = Number(process.env.PORT || 8545);
+  const { app, rpc } = createProxy();
+  await app.listen({ port, host: process.env.HOST || "127.0.0.1" });
+  console.log(`Sentinel RPC for QIE (chain ${rpc.config.chainId}) on http://${process.env.HOST || "127.0.0.1"}:${port}  -> upstream ${rpc.config.rpcUrls[0]}`);
+}

@@ -102,15 +102,15 @@ export class Fork {
     return this.vmP;
   }
 
-  async header(n: number, opts: { zeroBaseFee?: boolean } = {}): Promise<Block> {
+  async header(n: number, opts: { zeroBaseFee?: boolean; number?: number; timestamp?: number } = {}): Promise<Block> {
     const b = await this.rpc.getBlock(n, false);
     if (!b) throw new Error(`block ${n} not found`);
     const raw = b as unknown as Record<string, string>;
     return createBlock(
       {
         header: {
-          number: BigInt(b.number),
-          timestamp: BigInt(b.timestamp),
+          number: BigInt(opts.number ?? b.number),
+          timestamp: BigInt(opts.timestamp ?? b.timestamp),
           gasLimit: BigInt(b.gasLimit) > 0n ? BigInt(b.gasLimit) : BLOCK_GAS_CAP,
           coinbase: raw.miner ? hexToBytes(raw.miner as `0x${string}`) : undefined,
           baseFeePerGas: opts.zeroBaseFee ? 0n : BigInt(b.baseFeePerGas ?? "0x0"),
