@@ -7,7 +7,8 @@ import { buildFrame } from "../core/trace.ts";
 import type { Frame } from "../core/types.ts";
 import { replayTransaction, traceCall, type CallRequest } from "../engine/engine.ts";
 import { regress, type RegressionCase } from "../engine/regress.ts";
-import { assetChanges, gasAdvice } from "../engine/simulate.ts";
+import { assetChanges, gasAdvice, oracleReads } from "../engine/simulate.ts";
+import { labelFor } from "../core/abi.ts";
 import type { CallFrameOut } from "../engine/tracer.ts";
 import { diffTraces, sampleTransactions, verifyTx } from "../engine/verify.ts";
 
@@ -20,7 +21,7 @@ const out = (v: unknown) => console.log(JSON.stringify(v, (_, x) => (typeof x ==
 
 type Ctx = { json: boolean; rpc: QieRpc; printTree: (f: Frame) => void };
 
-async function printReport(ctx: Ctx, r: { status: string; error?: string; revertReason?: string; gasUsed: number; gasLimit: number; callTrace: CallFrameOut | null; logs: { address: string; topics: string[]; data: string }[]; fork: { block: number; accountFetches: number; storageFetches: number; rpcMs: number; execMs: number }; profile?: { byContract: Record<string, number>; bySelector: Record<string, number> } }) {
+async function printReport(ctx: Ctx, r: { blockTimestamp: number; status: string; error?: string; revertReason?: string; gasUsed: number; gasLimit: number; callTrace: CallFrameOut | null; logs: { address: string; topics: string[]; data: string }[]; fork: { block: number; accountFetches: number; storageFetches: number; rpcMs: number; execMs: number }; profile?: { byContract: Record<string, number>; bySelector: Record<string, number> } }) {
   console.log(`${r.status === "success" ? green("success") : red("reverted")}${r.revertReason ? red(`: ${r.revertReason}`) : r.error && r.status !== "success" ? red(`: ${r.error}`) : ""}  ${dim(`fork of block ${r.fork.block}, ${r.fork.accountFetches} accounts + ${r.fork.storageFetches} slots fetched lazily, executed in ${r.fork.execMs} ms`)}`);
   if (r.callTrace) {
     console.log(bold("\nCall tree") + dim(" (local EVM, geth callTracer format)"));
@@ -32,6 +33,14 @@ async function printReport(ctx: Ctx, r: { status: string; error?: string; revert
     for (const a of assets) {
       const neg = a.delta.startsWith("-");
       console.log(`  ${a.account}  ${(neg ? red : green)((neg ? "" : "+") + (a.formatted ?? a.delta))} ${a.symbol ?? a.asset}`);
+    }
+  }
+  const reads = oracleReads(r.callTrace, r.blockTimestamp, labelFor);
+  if (reads.length) {
+    console.log(bold("\nPrice feeds read during execution"));
+    for (const o of reads) {
+      const age = o.ageSec < 3600 ? `${Math.round(o.ageSec / 60)}m` : `${(o.ageSec / 3600).toFixed(1)}h`;
+      console.log(`  ${(o.stale ? red : green)(o.stale ? "STALE" : "fresh")}  ${o.label ?? o.feed} answer ${o.answer}, ${age} old when read, by ${o.caller}${o.stale ? red("  (the caller did not reject it)") : ""}`);
     }
   }
   const g = gasAdvice(r.gasUsed, r.gasLimit);

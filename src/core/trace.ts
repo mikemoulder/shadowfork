@@ -6,8 +6,9 @@
 //   debug_traceTransaction prestateTracer (no diffMode on QIE) -> state *before* the tx
 //   eth_getStorageAt / eth_getBalance at the tx's block        -> state at end of block
 
-import { decodeAbiParameters, decodeEventLog } from "viem";
-import { EVENTS_ABI, MAX_UINT256, ROLE_NAMES, labelFor } from "./abi.ts";
+import { decodeAbiParameters, decodeEventLog, decodeFunctionData } from "viem";
+import { EVENTS_ABI, MAX_UINT256, ROLE_NAMES, labelFor, setLabel } from "./abi.ts";
+import { verifiedContract } from "./explorer.ts";
 import { explorerTx } from "./chain.ts";
 import { RpcError, type CallFrame, type QieRpc, type RawLog } from "./rpc.ts";
 import { decodeCall } from "./signatures.ts";
@@ -44,7 +45,25 @@ function stringify(v: unknown): string {
 }
 
 export async function buildFrame(f: CallFrame, path: string, depth: number): Promise<Frame> {
-  const dec = await decodeCall(f.input);
+  const [verified, generic] = await Promise.all([verifiedContract(f.to), decodeCall(f.input)]);
+  let dec = generic;
+  if (verified && (generic.source !== "abi") && f.input && f.input.length >= 10) {
+    // The explorer's verified ABI for this exact contract beats a generic signature lookup.
+    try {
+      const d = decodeFunctionData({ abi: verified.abi, data: f.input as `0x${string}` });
+      const item = (verified.abi as { type: string; name?: string; inputs?: { name?: string; type: string }[] }[]).find((x) => x.type === "function" && x.name === d.functionName);
+      dec = {
+        selector: f.input.slice(0, 10),
+        name: d.functionName,
+        signature: `${d.functionName}(${(item?.inputs ?? []).map((i) => i.type).join(",")})`,
+        args: (item?.inputs ?? []).map((inp, i) => ({ name: inp.name || `arg${i}`, type: inp.type, value: (d.args as unknown[])?.[i] })),
+        source: "abi",
+      };
+    } catch {
+      /* not decodable with this ABI (e.g. proxy fallback) */
+    }
+  }
+  if (verified && f.to && !labelFor(f.to)) setLabel(f.to, verified.name);
   const children = await Promise.all((f.calls ?? []).map((c, i) => buildFrame(c, `${path}.${i}`, depth + 1)));
   return {
     path,

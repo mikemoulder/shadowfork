@@ -151,3 +151,40 @@ export async function simulateV1(rpc: QieRpc, payload: { blockStateCalls: SimBlo
   }
   return out;
 }
+
+// ── Oracle reads inside an execution ──
+
+export interface OracleRead {
+  feed: string;
+  label?: string;
+  caller: string;
+  path: string;
+  answer: string;
+  updatedAt: number;
+  ageSec: number;
+  stale: boolean;
+}
+
+const LATEST_ROUND_DATA = "0xfeaf968c";
+const LATEST_ANSWER = "0x50d25bcd";
+
+/**
+ * Every price-feed read in the call tree (AggregatorV3 latestRoundData), with the feed's age at
+ * the time the transaction executed. A protocol that prices collateral from a stale feed shows up here.
+ */
+export function oracleReads(trace: CallFrameOut | null, blockTimestamp: number, labelFor: (a: string) => string | undefined, maxAgeSec = Number(process.env.SHADOWFORK_ORACLE_MAX_AGE || 3 * 3600)): OracleRead[] {
+  const out: OracleRead[] = [];
+  const walk = (f: CallFrameOut, path: string) => {
+    const sel = f.input?.slice(0, 10).toLowerCase();
+    if (f.to && !f.error && sel === LATEST_ROUND_DATA && f.output && f.output.length >= 2 + 64 * 5) {
+      const w = (i: number) => BigInt("0x" + f.output!.slice(2 + 64 * i, 2 + 64 * (i + 1)));
+      const updatedAt = Number(w(3));
+      const age = blockTimestamp - updatedAt;
+      out.push({ feed: f.to, label: labelFor(f.to), caller: f.from, path, answer: BigInt.asIntN(256, w(1)).toString(), updatedAt, ageSec: age, stale: age > maxAgeSec });
+    }
+    void LATEST_ANSWER;
+    f.calls?.forEach((c, i) => walk(c, `${path}.${i}`));
+  };
+  if (trace) walk(trace, "0");
+  return out;
+}

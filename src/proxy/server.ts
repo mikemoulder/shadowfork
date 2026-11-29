@@ -15,7 +15,8 @@ import Fastify from "fastify";
 import { chainConfig } from "../core/chain.ts";
 import { QieRpc, RpcError } from "../core/rpc.ts";
 import { replayTransaction, traceCall, type CallRequest, type StateOverride, type TracerConfig } from "../engine/engine.ts";
-import { assetChanges, gasAdvice, simulateV1 } from "../engine/simulate.ts";
+import { assetChanges, gasAdvice, oracleReads, simulateV1 } from "../engine/simulate.ts";
+import { labelFor } from "../core/abi.ts";
 import { regress } from "../engine/regress.ts";
 import { checkBytecode, simulateDeploy } from "../core/compat.ts";
 
@@ -94,6 +95,7 @@ export function createProxy(rpc = new QieRpc(chainConfig(), "live")) {
         returnValue: r.returnValue,
         gas: gasAdvice(r.gasUsed, Number((call as CallRequest).gas ?? r.gasLimit)),
         assetChanges: await assetChanges(rpc, r.callTrace, r.logs),
+        oracleReads: oracleReads(r.callTrace, r.blockTimestamp, labelFor),
         trace: r.callTrace,
         stateDiff: r.diff,
         profile: r.profile,
@@ -104,7 +106,7 @@ export function createProxy(rpc = new QieRpc(chainConfig(), "live")) {
     async shadowfork_replay([hash, opts]) {
       const o = (opts ?? {}) as { profile?: boolean };
       const r = await replayTransaction(rpc, hash as string, { tracer: "shadowforkTracer", tracerConfig: { withLog: true } }, { profile: o.profile ?? true });
-      return { ...r, gas: gasAdvice(r.gasUsed, r.gasLimit), assetChanges: await assetChanges(rpc, r.callTrace, r.logs) };
+      return { ...r, gas: gasAdvice(r.gasUsed, r.gasLimit), assetChanges: await assetChanges(rpc, r.callTrace, r.logs), oracleReads: oracleReads(r.callTrace, r.blockTimestamp, labelFor) };
     },
 
     /** Will this build run on QIE? Static opcode check + live deploy dry-run (no constructor args). */

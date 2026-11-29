@@ -62,6 +62,8 @@ export interface ExecutionReport {
   logs: { address: string; topics: string[]; data: string }[];
   profile?: GasProfile;
   fork: { block: number; accountFetches: number; storageFetches: number; rpcMs: number; execMs: number };
+  /** Timestamp of the block the transaction executed in. */
+  blockTimestamp: number;
 }
 
 /**
@@ -203,6 +205,7 @@ export class Fork {
       diff,
       logs: (ex.logs ?? []).map(([a, topics, data]) => ({ address: bytesToHex(a), topics: topics.map((t) => bytesToHex(t)), data: bytesToHex(data) })),
       profile: tracer && opts.profile ? tracer.profile : undefined,
+      blockTimestamp: Number(block.header.timestamp),
       fork: {
         block: this.baseBlock,
         accountFetches: this.state.stats.accountFetches - before.accountFetches,
