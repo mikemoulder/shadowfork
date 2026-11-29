@@ -59,6 +59,16 @@ export class LiquidityWindow {
   }
 }
 
+function bytes32Text(h?: string) {
+  if (!h) return "unknown";
+  try {
+    const t = Buffer.from(h.slice(2), "hex").toString("utf8").replace(/\0+$/, "");
+    return /^[\x20-\x7e]+$/.test(t) ? t : h.slice(0, 10);
+  } catch {
+    return h.slice(0, 10);
+  }
+}
+
 function inScope(rule: Rule, policy: CompiledPolicy, address: string) {
   const scope = rule.contracts?.length ? rule.contracts : policy.policy.contracts;
   return scope.length === 0 || scope.some((c) => c.toLowerCase() === address.toLowerCase());
@@ -100,8 +110,13 @@ export async function evaluateEvent(
 
     switch (rule.on) {
       case "ownership_changed":
-        if (ev.event === "OwnershipTransferred" || ev.event === "OwnershipTransferStarted")
-          push(`Ownership ${ev.event === "OwnershipTransferStarted" ? "transfer started" : "changed"} on ${name}`, `${a.previousOwner} -> ${a.newOwner}`);
+        if (ev.event === "OwnershipTransferred" || ev.event === "OwnershipTransferStarted") {
+          if (BigInt(a.previousOwner ?? 0) === 0n) {
+            // Constructor-time Ownable initialisation, not a change of control.
+            out.push({ ...base, severity: "info", title: `Initial owner set on ${name}`, detail: `owner ${a.newOwner}`, evidence: [logEv, pe], dedupeKey: dedupe(policy.policyId, rule.id, ev.txHash, ev.logIndex) });
+          } else if (BigInt(a.newOwner ?? 0) === 0n) push(`Ownership renounced on ${name}`, `${a.previousOwner} gave up ownership`);
+          else push(`Ownership ${ev.event === "OwnershipTransferStarted" ? "transfer started" : "changed"} on ${name}`, `${a.previousOwner} -> ${a.newOwner}`);
+        }
         break;
       case "role_granted":
         if (ev.event === "RoleGranted") push(`${ROLE_NAMES[a.role] ?? "Role " + a.role.slice(0, 10)} granted on ${name}`, `to ${a.account}, by ${a.sender}`);
@@ -113,7 +128,12 @@ export async function evaluateEvent(
         if (ev.event === "Paused" || ev.event === "GuardPaused") push(`${name} paused`, `by ${a.by ?? a.account}`);
         break;
       case "guard_blocked":
-        if (ev.event === "Blocked") push(`Guard blocked a withdrawal on ${a.account}`, `${a.amount} of ${a.token} to ${a.to} (reason ${a.reason})`);
+        if (ev.event === "Blocked") {
+          const reason = bytes32Text(a.reason);
+          const native = BigInt(a.token ?? 0) === 0n;
+          const amt = native ? `${formatUnits(BigInt(a.amount), 18)} native` : `${a.amount} of token ${a.token}`;
+          push(`SentinelGuard blocked a withdrawal: ${reason}`, `${labelFor(a.account) ?? a.account} tried to send ${amt} to ${a.to}. Refused on-chain; no funds moved.`);
+        }
         break;
       case "unlimited_approval":
         if (ev.event === "Approval" && BigInt(a.value ?? 0) >= MAX_UINT256 / 2n) push(`Unlimited approval on ${name}`, `${a.owner} approved ${a.spender} for the full balance`);
