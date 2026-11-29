@@ -5,6 +5,7 @@ import fastifyStatic from "@fastify/static";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isAddress, isHash } from "viem";
+import { checkBytecode, probeOpcodes, simulateDeploy } from "../core/compat.ts";
 import { PolicyError, parsePolicy } from "../core/policy.ts";
 import { rpc as sharedRpc, RpcError } from "../core/rpc.ts";
 import { scanContract } from "../core/scan.ts";
@@ -122,6 +123,33 @@ app.post<{ Body: { source?: string } }>("/api/policies", async (req, reply) => {
   } catch (e) {
     return fail(reply, e);
   }
+});
+
+app.get("/api/recent-txs", async () => {
+  const rows = store.events({ limit: 300 }) as unknown as { tx: string; event: string | null; address: string; block: number }[];
+  const seen = new Map<string, { hash: string; event: string | null; address: string; block: number }>();
+  for (const r of rows) if (!seen.has(r.tx)) seen.set(r.tx, { hash: r.tx, event: r.event, address: r.address, block: r.block });
+  return { txs: [...seen.values()].slice(0, 12) };
+});
+
+/** Will this build run on QIE? Accepts a Hardhat/Foundry artifact or raw bytecode. */
+app.post<{ Body: { artifact?: Record<string, unknown>; bytecode?: string; name?: string } }>("/api/preflight", { bodyLimit: 4 * 1024 * 1024 }, async (req, reply) => {
+  const a = req.body?.artifact as Record<string, any> | undefined;
+  const creation: string | undefined = req.body?.bytecode ?? (typeof a?.bytecode === "string" ? a.bytecode : a?.bytecode?.object);
+  const runtime: string | undefined = typeof a?.deployedBytecode === "string" ? a.deployedBytecode : a?.deployedBytecode?.object;
+  if (!creation || !/^0x[0-9a-fA-F]*$/.test(creation)) return reply.code(400).send({ error: "expected { artifact } with bytecode, or { bytecode }" });
+  const stat = checkBytecode(runtime && runtime !== "0x" ? runtime : creation);
+  const ctorArgs = ((a?.abi as { type: string; inputs?: unknown[] }[] | undefined) ?? []).find((x) => x.type === "constructor")?.inputs?.length ?? 0;
+  const live = ctorArgs > 0 ? null : await simulateDeploy(rpc, creation);
+  return { name: req.body?.name ?? a?.contractName ?? "bytecode", ok: stat.ok && (!live || live.ok), static: stat, liveDeploy: live, liveSkipped: ctorArgs > 0 ? "constructor takes arguments; static check only" : undefined };
+});
+
+let probeCache: { at: number; v: unknown } | null = null;
+app.get("/api/probe", async () => {
+  if (probeCache && Date.now() - probeCache.at < 10 * 60_000) return probeCache.v;
+  const v = { chainId: rpc.config.chainId, opcodes: await probeOpcodes(rpc), unsupportedMethods: [...rpc.unsupported] };
+  probeCache = { at: Date.now(), v };
+  return v;
 });
 
 // Server-sent events: alerts, indexed events, status. One-way, survives proxies.

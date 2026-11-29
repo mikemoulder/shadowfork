@@ -46,3 +46,4 @@ contracts/cache/
 contracts/cancun-demo/artifacts/
 contracts/cancun-demo/cache/
 contracts/cancun-demo/node_modules
+web/dist/

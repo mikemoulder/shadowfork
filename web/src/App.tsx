@@ -1,0 +1,81 @@
+import { useEffect, useState } from "react";
+import { useApi, useStream, type Health } from "./api";
+import { AlertPage } from "./pages/AlertPage";
+import { Overview } from "./pages/Overview";
+import { Policies } from "./pages/Policies";
+import { Preflight } from "./pages/Preflight";
+import { Scanner } from "./pages/Scanner";
+import { TxInspector } from "./pages/TxInspector";
+
+function useRoute() {
+  const [hash, setHash] = useState(() => location.hash.slice(1) || "/");
+  useEffect(() => {
+    const on = () => {
+      setHash(location.hash.slice(1) || "/");
+      window.scrollTo({ top: 0 });
+    };
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  return hash.split("/").filter(Boolean);
+}
+
+const NAV = [
+  { href: "#/", key: "", label: "Monitor" },
+  { href: "#/tx", key: "tx", label: "Tx Inspector" },
+  { href: "#/scan", key: "scan", label: "Contract Scan" },
+  { href: "#/preflight", key: "preflight", label: "Deploy Preflight" },
+  { href: "#/policies", key: "policies", label: "Policies" },
+];
+
+export function App() {
+  const route = useRoute();
+  const health = useApi<Health>("/api/health");
+  const [live, setLive] = useState<Health["runtime"] | null>(null);
+  const connected = useStream({ status: (s) => setLive(s) });
+  const rt = live ?? health.data?.runtime;
+  const page = route[0] ?? "";
+
+  return (
+    <div className="relative min-h-screen">
+      <div className="grid-bg pointer-events-none absolute inset-x-0 top-0 h-80 opacity-40" />
+      <header className="sticky top-0 z-20 border-b border-line bg-ink/85 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-5">
+          <a href="#/" className="flex items-center gap-2.5">
+            <svg viewBox="0 0 32 32" className="h-6 w-6" aria-hidden>
+              <path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="var(--color-signal)" />
+              <path d="m11 16 3.5 3.5L21.5 12" stroke="var(--color-ink)" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="text-[15px] font-semibold tracking-tight">QIE Sentinel</span>
+          </a>
+          <nav className="flex gap-1 overflow-x-auto text-[13px]">
+            {NAV.map((n) => (
+              <a key={n.key} href={n.href} className={`whitespace-nowrap rounded-md px-3 py-1.5 transition-colors ${page === n.key ? "bg-panel-2 text-text" : "text-muted hover:text-text"}`}>
+                {n.label}
+              </a>
+            ))}
+          </nav>
+          <div className="ml-auto hidden items-center gap-4 text-xs text-muted md:flex">
+            <span className="flex items-center gap-2">
+              <span className={`h-2 w-2 rounded-full ${connected && !rt?.lastError ? "live-dot bg-ok" : "bg-med"}`} />
+              {connected ? (rt?.lastError ? "degraded" : "live") : "connecting"}
+            </span>
+            <span className="mono">QIE mainnet · 1990</span>
+            {rt?.head && <span className="mono text-faint">#{rt.head.toLocaleString("en-US")}</span>}
+          </div>
+        </div>
+      </header>
+      <main className="relative mx-auto max-w-7xl px-5 py-8">
+        {page === "" && <Overview health={health.data} runtime={rt ?? undefined} />}
+        {page === "tx" && <TxInspector hash={route[1]} />}
+        {page === "scan" && <Scanner address={route[1]} />}
+        {page === "preflight" && <Preflight />}
+        {page === "policies" && <Policies />}
+        {page === "alert" && route[1] && <AlertPage id={route[1]} />}
+      </main>
+      <footer className="mx-auto max-w-7xl px-5 pb-10 text-xs text-faint">
+        Reads QIE mainnet through public RPCs. Every finding links to the frame, log, slot or call it came from. Sentinel never signs anything except an optional, pause-only guardian action.
+      </footer>
+    </div>
+  );
+}
