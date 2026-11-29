@@ -42,7 +42,7 @@ export function TxInspector({ hash }: { hash?: string }) {
       {hash && tx.loading && (
         <Panel title="Tracing on QIE mainnet…">
           <Skeleton lines={6} />
-          <p className="mt-4 text-xs text-faint">callTracer + prestateTracer + end-of-block state reads. Usually 2–4 seconds.</p>
+          <p className="mt-4 text-xs text-faint">callTracer + prestateTracer + end-of-block state reads. Usually 2 to 4 seconds.</p>
         </Panel>
       )}
       {hash && tx.error && <ErrorBox error={tx.error} retry={tx.reload} />}
