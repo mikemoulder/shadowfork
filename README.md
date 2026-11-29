@@ -126,7 +126,7 @@ Every box is a folder or a file. See [docs/architecture.md](docs/architecture.md
 
 | Check | Command | Result |
 |---|---|---|
-| Engine unit tests (policy hashing, rules, bytecode, compat, reverts) | `npm test` | 17 passing |
+| Engine tests (policy hashing, rules, bytecode, compat, reverts, plus a recorded mainnet swap replayed offline) | `npm test` | 18 passing |
 | Contract tests (limits, daily window, fail-closed, guardian cannot escalate) | `npm run contracts:test` | 15 passing |
 | End-to-end: deploy, guard demo, indexing, alerts, live guardian pause, escalation refused | `npm run e2e:local` | PASS |
 | Our own contracts pass QIE preflight with live deploy dry-run (~0.72M and ~1.11M gas) | CI job `qie-preflight` | PASS |
