@@ -41,7 +41,7 @@ Engine internals, rules and verification: **[docs/engine.md](docs/engine.md)**.
 
 | Check | Result |
 |---|---|
-| Independent re-execution of recent mainnet transactions (`npx shadowfork verify`): every call frame's type, from, to, input, output, error, value and gasUsed, plus status, logs and billed gas | VERIFY_RESULT ([docs/verification/engine-lazy.json](docs/verification/engine-lazy.json)) |
+| Independent re-execution of recent mainnet transactions (`npx shadowfork verify`): every call frame's type, from, to, input, output, error, value and gasUsed, plus status, logs and billed gas | **40/40 transactions identical, 89 call frames** ([docs/verification/engine-lazy.json](docs/verification/engine-lazy.json)) |
 | Engine tests, offline, from recorded mainnet responses (`npm test`) | 25 passing, including a frame-by-frame match on a QIEDEX swap and a CREATE-in-CREATE factory, the Shanghai negative control, and the QUSDC regression cases |
 | Regression baseline fidelity (baseline replay == what happened on chain) | 25/25 on QUSDC history |
 | Contract tests (`npm run contracts:test`) | 15 passing |
