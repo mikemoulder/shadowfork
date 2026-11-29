@@ -1,0 +1,27 @@
+# Per-event config for the skillz plugin. Values here override each skill's CONFIG.md defaults.
+hackathon:
+  name: "QIE Hackathon 3.0 - Mainnet Edition"
+  url: https://hackathon.qie.digital/
+  deadline: "2026-11-30T23:59:00+01:00"   # 23:59 CET, confirmed on official page
+  target_submit: "2026-11-30T21:00:00+01:00"
+  track: "Developer Infrastructure & Tooling"
+  deployment: mainnet                      # confirmed "Mainnet only"
+  submission: [github_repo, live_demo_url, deployed_contract_address, track]
+  video_required: unknown                  # ASK ORGANIZERS
+  discord: https://discord.com/invite/8DD4kSHBvr
+
+chain:
+  mainnet: { chain_id: 1990, rpc: "https://rpc1mainnet.qie.digital/", explorer: "https://mainnet.qie.digital/" }
+  testnet: { chain_id: 1983, rpc: "https://rpc1testnet.qie.digital/", explorer: "https://testnet.qie.digital/", faucet: "https://www.qie.digital/faucet" }
+  verified: [debug_traceTransaction_callTracer, debug_traceTransaction_prestateTracer, archive_eth_call_5M_blocks, eth_newFilter]
+  unavailable: [debug_traceCall, trace_transaction, eth_subscribe_http, websocket]
+  limits: { getLogs_max_blocks: 10000 }
+  unverified: [anvil_fork, rate_limits]
+
+user:
+  knows: auto
+  depth: working
+learn:
+  max_technologies: 3
+  chosen: [qie_evm_rpc, qie_oracle, qie_wallet]
+  skipped: { qie_id: "keyed API needs email approval", qiedex_qusdc_safe: "no developer docs", mcp: "official QIE Wallet MCP exists" }
