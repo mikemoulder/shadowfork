@@ -30,6 +30,12 @@ These are live results, reproducible with the commands shown:
 
 The QUSDC result is a centralization fact, not a vulnerability: it says who holds the keys. It is the question a protocol integrating QUSDC should be able to answer in one command.
 
+| Tx Inspector (real QIEDEX swap) | Deploy Preflight |
+|---|---|
+| ![Tx Inspector](docs/screenshots/tx-inspector.png) | ![Preflight](docs/screenshots/preflight.png) |
+| **Contract Scan (QUSDC)** | **Live Monitor** |
+| ![Contract scan](docs/screenshots/contract-scan.png) | ![Monitor](docs/screenshots/monitor.png) |
+
 ## What it does
 
 | Surface | What you get | Built on |
