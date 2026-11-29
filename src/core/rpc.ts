@@ -132,6 +132,28 @@ export class QieRpc {
     throw lastErr instanceof RpcError ? lastErr : new RpcError(String((lastErr as Error)?.message ?? lastErr), -1);
   }
 
+  /** JSON-RPC batch (QIE nodes accept arrays). Falls back to parallel single calls on failure or in fixture mode. */
+  async batch<T = unknown>(calls: [string, unknown[]][]): Promise<T[]> {
+    if (this.mode === "fixture" || this.mode === "record" || calls.length === 1) return Promise.all(calls.map(([m, p]) => this.call<T>(m, p)));
+    const ep = this.health[this.cursor % this.health.length];
+    try {
+      const body = calls.map(([method, params], i) => ({ jsonrpc: "2.0", id: i, method, params }));
+      const t = Date.now();
+      const res = await fetch(ep.url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(this.timeoutMs) });
+      const arr = (await res.json()) as { id: number; result?: T; error?: { code: number; message: string } }[];
+      ep.lastLatencyMs = Date.now() - t;
+      ep.ok++;
+      const byId = new Map(arr.map((r) => [r.id, r]));
+      return calls.map((c, i) => {
+        const r = byId.get(i);
+        if (!r || r.error) throw new RpcError(r?.error?.message ?? "missing batch result", r?.error?.code ?? -1, undefined, ep.url);
+        return r.result as T;
+      });
+    } catch {
+      return Promise.all(calls.map(([m, p]) => this.call<T>(m, p)));
+    }
+  }
+
   // ── Typed helpers ─────────────────────────────────────────────────────────
 
   async blockNumber(): Promise<number> {
