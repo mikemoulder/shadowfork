@@ -77,14 +77,18 @@ export async function sampleTransactions(rpc: QieRpc, fromBlock: number, count: 
   const picked: RawTx[] = [];
   const dupes: RawTx[] = [];
   // Prefer distinct (to, selector) shapes, but stop once there are enough transactions overall.
-  for (let b = fromBlock; b > fromBlock - maxBlocks && picked.length < count && picked.length + dupes.length < count * 4; b--) {
-    const blk = (await rpc.getBlock(b, true)) as unknown as { transactions: RawTx[] } | null;
-    for (const t of blk?.transactions ?? []) {
-      const shape = `${lc(t.to ?? "create")}:${t.input.slice(0, 10)}`;
-      if (seen.has(shape)) dupes.push(t);
-      else {
-        seen.add(shape);
-        picked.push(t);
+  // Blocks are fetched 20 at a time in one JSON-RPC batch.
+  for (let b = fromBlock; b > fromBlock - maxBlocks && picked.length < count && picked.length + dupes.length < count * 4; b -= 20) {
+    const nums = Array.from({ length: 20 }, (_, i) => b - i).filter((n) => n > 0);
+    const blocks = await rpc.batch<{ transactions: RawTx[] } | null>(nums.map((n) => ["eth_getBlockByNumber", ["0x" + n.toString(16), true]]));
+    for (const blk of blocks) {
+      for (const t of blk?.transactions ?? []) {
+        const shape = `${lc(t.to ?? "create")}:${t.input.slice(0, 10)}`;
+        if (seen.has(shape)) dupes.push(t);
+        else {
+          seen.add(shape);
+          picked.push(t);
+        }
       }
     }
   }
