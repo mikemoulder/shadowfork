@@ -41,7 +41,8 @@ export function Overview({ health, runtime }: { health?: Health; runtime?: Healt
   const feedList = feeds ?? oracles.data?.feeds ?? [];
   const labels = new Map((contracts.data?.contracts ?? []).map((c) => [c.address, c.label ?? undefined]));
   const bySev = (s: string) => allAlerts.filter((a) => a.severity === s).length;
-  const okEndpoints = health?.endpoints.filter((e) => e.ok > 0 && !e.lastError).length ?? 0;
+  const okEndpoints = health?.endpoints.filter((e) => !e.lastError).length ?? 0;
+  const serving = health?.endpoints.find((e) => e.ok > 0 && !e.lastError);
 
   return (
     <div className="space-y-6">
@@ -60,7 +61,7 @@ export function Overview({ health, runtime }: { health?: Health; runtime?: Healt
           <Stat key="e" label="Events indexed" value={(contracts.data?.stats.reduce((a, s) => a + s.n, 0) ?? 0).toLocaleString("en-US")} sub={`${contracts.data?.contracts.length ?? 0} contracts watched`} />,
           <Stat key="a" label="Open alerts" value={allAlerts.length} sub={<span className="flex gap-2">{(["critical", "high", "medium"] as const).map((s) => <span key={s} className="flex items-center gap-1"><span className={`h-1.5 w-1.5 rounded-full ${SEV[s].dot}`} />{bySev(s)}</span>)}</span>} />,
           <Stat key="o" label="Oracle feeds" value={`${feedList.filter((f) => f.status === "fresh").length}/${feedList.length || 7} fresh`} sub={oracles.data?.sweptAt ? `checked ${ago(oracles.data.sweptAt)}` : "first sweep running"} />,
-          <Stat key="r" label="RPC endpoints" value={`${okEndpoints}/${health?.endpoints.length ?? 5}`} sub={health?.endpoints[0]?.lastLatencyMs ? `${health.endpoints.find((e) => e.lastLatencyMs)?.lastLatencyMs} ms last call` : "failover across rpc1–rpc5"} />,
+          <Stat key="r" label="RPC failover" value={`${okEndpoints}/${health?.endpoints.length ?? 5} healthy`} sub={serving ? `serving: ${new URL(serving.url).hostname.split(".")[0]} · ${serving.lastLatencyMs} ms` : "rotates rpc1 to rpc5"} />,
         ].map((s, i) => (
           <div key={i} className="bg-panel p-4">
             {s}

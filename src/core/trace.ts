@@ -298,7 +298,8 @@ export function narrate(e: TxExplanation): TxExplanation["narrative"] {
     }
   }
   const slots = e.stateChanges.reduce((s, c) => s + c.storage.length, 0);
-  if (slots) n.push({ text: `${slots} storage slot${slots > 1 ? "s" : ""} changed across ${e.stateChanges.filter((c) => c.storage.length).length} contract${e.stateChanges.length > 1 ? "s" : ""}.`, evidence: [txEv] });
+  const touched = e.stateChanges.filter((c) => c.storage.length).length;
+  if (slots) n.push({ text: `${slots} storage slot${slots > 1 ? "s" : ""} changed in ${touched === 1 ? short(e.stateChanges.find((c) => c.storage.length)!.address) : `${touched} contracts`}.`, evidence: [txEv] });
   const serious = e.findings.filter((f) => f.severity === "high" || f.severity === "critical");
   if (serious.length) n.push({ text: `Sentinel flagged ${serious.length} high-severity change${serious.length > 1 ? "s" : ""}: ${serious.map((f) => f.title.toLowerCase()).join("; ")}.`, evidence: serious.flatMap((f) => f.evidence) });
   else if (!e.findings.length) n.push({ text: "No security-relevant patterns were found in this transaction.", evidence: [txEv] });

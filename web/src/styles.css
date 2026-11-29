@@ -21,7 +21,7 @@
 html, body, #root { background: var(--color-ink); color: var(--color-text); min-height: 100%; }
 body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-feature-settings: "tnum" 1, "cv11" 1; }
 ::selection { background: color-mix(in srgb, var(--color-signal) 35%, transparent); }
-.mono { font-family: var(--font-mono); font-size: 0.86em; letter-spacing: -0.01em; }
+@utility mono { font-family: var(--font-mono); letter-spacing: -0.01em; }
 .grid-bg {
   background-image: linear-gradient(var(--color-line) 1px, transparent 1px), linear-gradient(90deg, var(--color-line) 1px, transparent 1px);
   background-size: 48px 48px; background-position: -1px -1px;
