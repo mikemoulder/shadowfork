@@ -76,7 +76,8 @@ export async function sampleTransactions(rpc: QieRpc, fromBlock: number, count: 
   const seen = new Set<string>();
   const picked: RawTx[] = [];
   const dupes: RawTx[] = [];
-  for (let b = fromBlock; b > fromBlock - maxBlocks && picked.length < count; b--) {
+  // Prefer distinct (to, selector) shapes, but stop once there are enough transactions overall.
+  for (let b = fromBlock; b > fromBlock - maxBlocks && picked.length < count && picked.length + dupes.length < count * 4; b--) {
     const blk = (await rpc.getBlock(b, true)) as unknown as { transactions: RawTx[] } | null;
     for (const t of blk?.transactions ?? []) {
       const shape = `${lc(t.to ?? "create")}:${t.input.slice(0, 10)}`;

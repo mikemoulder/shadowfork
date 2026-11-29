@@ -1,161 +1,169 @@
 # Shadowfork
 
-**Security infrastructure for QIE developers: explain any mainnet transaction, risk-scan any contract, catch builds that will break on QIE before you deploy, and enforce on-chain limits that a monitoring alert can trigger.**
+**`debug_traceCall`, `eth_simulateV1` and upgrade regression testing for QIE, from a local EVM that matches QIE's real rules and is checked against the QIE node transaction by transaction.**
 
-Track: **Developer Infrastructure & Tooling** · Chain: **QIE mainnet (1990)** · No token required.
+Track: **Developer Infrastructure & Tooling** · Chain: **QIE mainnet (1990)** · No API keys, no token.
 
 ```text
-$ shadowfork preflight artifacts/CancunVault.json
-FAIL CancunVault
-  TSTORE (EIP-1153 transient storage) at pc 341: not supported on QIE
-  TLOAD  (EIP-1153 transient storage) at pc 378: not supported on QIE
-  fix: Recompile with evmVersion "shanghai"
-  live deploy dry-run on QIE: invalid opcode: opcode 0x5c not defined
+$ curl $QIE_RPC -d '{"method":"debug_traceCall", ...}'
+{"error":{"code":-32601,"message":"the method debug_traceCall does not exist/is not available"}}
+
+$ curl http://localhost:8545 -d '{"method":"debug_traceCall", ...}'          # npx shadowfork rpc
+CALL  QIEDEX Router  swapExactETHForTokens(...)          103,149 gas
+├─ STATICCALL  QIEDEX-LP  getReserves()                    2,517
+├─ CALL        WQIE       deposit{value: 100 QIE}()       23,846  (1 log)
+├─ CALL        WQIE       transfer(pair, 100e18)           7,893  (1 log)
+└─ CALL        QIEDEX-LP  swap(0, 16719396, me, 0x)       49,072  (2 logs)
+   ├─ CALL        QUSDC   transfer(me, 16.719396)         13,478
+   ...
 ```
 
-That contract compiles cleanly and passes every local test. On QIE mainnet it can never be deployed, because **QIE is a Shanghai-level EVM** and current `solc` targets Cancun by default. We found that by probing the chain, not from the docs, which do not mention it. Finding things like this is what Shadowfork is for.
+QIE's public nodes trace transactions only after they are mined. Shadowfork runs its own EVM against QIE's archive state, so you can trace, simulate and regression-test **before** anything is signed. It is a drop-in JSON-RPC endpoint: point Foundry, Hardhat, viem, ethers or a wallet at it and nothing else changes.
 
----
-
-## What it found on QIE mainnet (2026-11-29)
-
-These are live results, reproducible with the commands shown:
-
-| Finding | How | Reproduce |
-|---|---|---|
-| **QIE/USD oracle stale for 34h**, XAUt/USD for 2.1 days, while BTC/ETH/SOL feeds update every 30 to 50 min | `latestRoundData()` plus each feed's own `AnswerUpdated` history, so "stale" is judged against the feed's observed heartbeat | `npm run shadowfork -- oracles` |
-| **QUSDC's `DEFAULT_ADMIN_ROLE` is held by a single EOA** that can grant `MINTER_ROLE` | Deployment block found by binary search over archive state, then `RoleGranted` logs, then `hasRole()` checked at the current block | `npm run shadowfork -- scan 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5` |
-| **QIE rejects `TSTORE`/`TLOAD`/`MCOPY`/`BLOBBASEFEE`** (Shanghai EVM) | Each opcode run in an `eth_call` with no target | `npm run shadowfork -- probe` |
-| **`debug_traceTransaction` works on every public RPC; `debug_traceCall` does not**; tracer config must be a JSON *string*; `diffMode` and `withLog` are silently ignored | Live method probes | `npm run shadowfork -- probe` |
-
-The QUSDC result is a centralization fact, not a vulnerability: it says who holds the keys. It is the question a protocol integrating QUSDC should be able to answer in one command.
-
-| Tx Inspector (real QIEDEX swap) | Deploy Preflight |
+| Simulate an unsigned swap | Upgrade regression on real QUSDC history |
 |---|---|
-| ![Tx Inspector](docs/screenshots/tx-inspector.png) | ![Preflight](docs/screenshots/preflight.png) |
-| **Contract Scan (QUSDC)** | **Live Monitor** |
-| ![Contract scan](docs/screenshots/contract-scan.png) | ![Monitor](docs/screenshots/monitor.png) |
+| ![Simulate](docs/screenshots/simulate.png) | ![Regression](docs/screenshots/regress.png) |
 
-## What it does
+## What we found out about QIE by building this
 
-| Surface | What you get | Built on |
+All of these were measured on mainnet, and the measurement is reproducible from the repo.
+
+| Finding | How we know | Why it matters |
 |---|---|---|
-| **Tx Inspector** | Paste a hash and get a decoded call tree, token flows, storage diff, findings and a plain-English summary in which every sentence cites a frame, log or slot | `debug_traceTransaction` (callTracer + prestateTracer), receipts, end-of-block state reads |
-| **Contract Scan** | Grade A to F, proxy and admin detection (EIP-1967, EIP-1167), owner and role holders, privileged selectors, dangerous opcodes. Works without verified source | Bytecode disassembly, EIP-1967 slots, archive `eth_call` |
-| **Deploy Preflight** | Will this artifact run on QIE? Static opcode check plus a live deploy dry-run against mainnet state. Nothing is signed | `eth_call` with creation code |
-| **Live Monitor** | Indexes watched contracts, evaluates YAML policies, streams alerts with evidence, tracks oracle health | Paged `eth_getLogs`, SSE |
-| **Policies as code** | Strictly validated YAML with a canonical hash. Anchor it in `PolicyRegistry` and every alert becomes checkable against what was published | keccak256 of canonical JSON |
-| **TreasuryGuard** | On-chain per-tx and daily limits plus a recipient allowlist for a treasury. A Shadowfork alert can **pause** it, and the guardian key can do nothing else | Solidity, OpenZeppelin `Ownable2Step` |
-| **CLI + GitHub Action** | `shadowfork tx / scan / preflight / oracles / probe / policy`, with `--fail-on high` gating for CI | Same core library |
+| **QIE's EVM is Paris + PUSH0, not Shanghai.** No EIP-3860 initcode metering, no EIP-3651 warm coinbase, no Cancun opcodes | Two factory transactions differed from our Shanghai replay by exactly 2 gas per initcode word and matched with 3860 off. `BALANCE(COINBASE)` costs 2,606 gas on the node (cold). A 50 kB initcode is accepted | Any simulator or gas estimator that assumes Shanghai is wrong on QIE. `npm test` includes the negative control |
+| **QIE bills `max(gasUsed, gasLimit / 2)`** | Every sampled recent transaction with headroom was billed exactly half its limit. The oracle updater pays for 1,250,000 gas to do about 132,000 gas of work | `shadowfork_simulate` returns the cheapest safe limit. See the gas audit below |
+| **The node's `prestateTracer` misreports the sender** (balance +gasLimit×feeCap, nonce −1) | Compared with `eth_getBalance` / `eth_getTransactionCount` at N−1 | Seeding a replay from it fails. Shadowfork corrects it |
+| `tracerConfig` must be a JSON string; `withLog` and `diffMode` are silently ignored; no `debug_traceCall`, `eth_simulateV1`, `eth_createAccessList` or WebSocket; `eth_getLogs` capped at 10,000 blocks | Live probes (`npx shadowfork probe`) | The endpoint fills every one of these gaps |
 
-## The response loop (verified end to end)
+Engine internals, rules and verification: **[docs/engine.md](docs/engine.md)**.
 
-```text
-withdraw 1.5 from GuardedVault  -> TreasuryGuard.check() refuses: Blocked(PER_TX_LIMIT), nothing moves
-Shadowfork indexes Blocked        -> alert "TreasuryGuard blocked a withdrawal: PER_TX_LIMIT" (rule guard-blocked, policy hash ...)
-liquidity-drop rule fires       -> pause_guard action -> TreasuryGuard.pause(vault, alertId) signed by the guardian key
-guardian tries unpause()        -> reverts. Only the owner (a multisig) can unpause, change limits or move funds
-```
+## Verified against the QIE node
 
-`npm run e2e:local` runs that whole loop against a local chain and asserts every step. Off-chain alerts cannot reverse a finalized transaction. The guard can, because it runs inside the transaction, and Shadowfork's only on-chain power is to pull the brake.
+| Check | Result |
+|---|---|
+| Independent re-execution of recent mainnet transactions (`npx shadowfork verify`): every call frame's type, from, to, input, output, error, value and gasUsed, plus status, logs and billed gas | VERIFY_RESULT ([docs/verification/engine-lazy.json](docs/verification/engine-lazy.json)) |
+| Engine tests, offline, from recorded mainnet responses (`npm test`) | 25 passing, including a frame-by-frame match on a QIEDEX swap and a CREATE-in-CREATE factory, the Shanghai negative control, and the QUSDC regression cases |
+| Regression baseline fidelity (baseline replay == what happened on chain) | 25/25 on QUSDC history |
+| Contract tests (`npm run contracts:test`) | 15 passing |
 
-## Quickstart
+## Upgrade regression: test your upgrade against real usage
 
 ```bash
-npm install && npm --prefix contracts install
-npx vite build --config web/vite.config.ts
-npm start                                   # http://localhost:8787, indexing QIE mainnet
+npx shadowfork regress 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5 artifacts/QUSDC.json --limit 25 --fail
+```
+
+Every recent transaction that touched the contract runs twice from the identical pre-state: once with the deployed code and once with yours. Differences in status, return data, events or storage writes are reported per transaction. EIP-1967 proxies are handled by swapping the implementation. On QUSDC (verified source, recompiled with the verified settings):
+
+| Candidate | Verdict on real history |
+|---|---|
+| Recompiled deployed source | every transaction identical |
+| v2 adding `version()` and `mintBatch()` | **no behaviour change**. Several transactions would exceed their original, tightly estimated gas limits; reported separately |
+| v2 with a "simplified" `transferFrom` that checks the allowance of `to` instead of `msg.sender` | **real QIEDEX swaps now revert** (`TransferHelper::transferFrom: transferFrom failed`). Lending calls where spender == recipient are correctly unaffected |
+
+## Gas audit
+
+`npx shadowfork gas-audit` re-executes recent mainnet transactions to measure what each one really needed, then compares that with what QIE billed. GAS_AUDIT_RESULT
+
+## Use it
+
+```bash
+npm install
+npx shadowfork rpc --port 8545                    # the endpoint (also served at /rpc by `npm start`)
+npx shadowfork simulate --from 0x… --to 0x… --data 0x… --value 100000000000000000000 --balance 1000000000000000000000
+npx shadowfork replay 0xee6ee0b21282d54ded2103a8878d5b6f49bb2ca27a51018b9973471154196ce0
+npx shadowfork regress <address> <artifact.json> --limit 50 --fail
+npx shadowfork gas-audit --blocks 30000
+npx shadowfork verify --count 30
+```
+
+### JSON-RPC methods served locally
+
+| Method | Notes |
+|---|---|
+| `debug_traceCall` | `callTracer` (with `withLog`) and `prestateTracer` (with `diffMode`); `stateOverrides` supported |
+| `eth_simulateV1` | Sequential calls across simulated blocks, state and block overrides, per-call logs |
+| `eth_call` with state overrides | Executed on a local fork when a 3rd parameter is present |
+| `debug_traceTransaction` | Forwarded to the node, except `withLog` / `diffMode`, which are re-executed locally because the node ignores them. Object `tracerConfig` accepted |
+| `shadowfork_simulate` | Trace, asset changes, true state diff, gas profile and QIE gas advice |
+| `shadowfork_replay`, `shadowfork_regress`, `shadowfork_preflight`, `shadowfork_capabilities` | As named |
+| anything else | Forwarded to QIE with failover across rpc1 to rpc5 (batches supported) |
+
+### Hardhat
+
+```js
+require("hardhat-shadowfork");           // packages/hardhat-shadowfork
+module.exports = { shadowfork: { rpc: "http://127.0.0.1:8545" } };
 ```
 
 ```bash
-npm run shadowfork -- tx 0xee6ee0b21282d54ded2103a8878d5b6f49bb2ca27a51018b9973471154196ce0
-npm run shadowfork -- scan 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5 --fail-on high
-npm run shadowfork -- preflight fixtures/artifacts/CancunVault.cancun.json
-npm run shadowfork -- oracles
-npm run shadowfork -- probe
+npx hardhat shadowfork:preflight                                   # every contract vs QIE's rules + live deploy dry-run
+npx hardhat shadowfork:regress --contract QUSDCv2 --address 0x3f43…5da5   # fails the build on behaviour change
 ```
 
-No API keys. Shadowfork reads QIE mainnet through the public RPCs and fails over across `rpc1` to `rpc5`.
+Both run in this repo's own `contracts/` project.
 
-### Deploy the contracts to QIE mainnet
+### CI
 
-```bash
-npm run keys                     # creates deployer + pause-only guardian keys in .env (gitignored), prints addresses
-# send a little QIEV3 to the deployer address for gas
-npm run contracts:deploy:mainnet # PolicyRegistry, TreasuryGuard, GuardedVault; anchors the default policy hash
-npm run contracts:demo:mainnet   # real allowed / blocked / paused withdrawals, for the monitor to pick up
-```
+`action.yml` gates pull requests on `preflight` and contract scans. `regress --fail` exits 1 on a behaviour change.
 
-`contracts/deployments/qieMainnet.json` records every address and transaction. The server reads it on start, watches the contracts and checks the running policy against the on-chain registry.
+## Also in the box
 
-### Use it in CI
+These are built on the same core:
 
-```yaml
-- uses: <owner>/shadowfork-qie@main
-  with:
-    artifacts: artifacts/contracts/Vault.sol/Vault.json   # fails on Cancun-only opcodes
-    scan: "0xYourDeployedContract"                        # fails on high-severity findings
-    fail-on: high
-```
+- **Monitor** (`/#/monitor`): paged indexer over watched contracts (QUSDC, WQIE, QIEDEX pair, QIE Oracle feeds), YAML policies with canonical hashes, alerts over SSE, oracle freshness judged against each feed's observed heartbeat. On 2026-11-29 it found QIE/USD 34h stale and XAUt/USD 2.1 days stale.
+- **Contract scan**: proxy and admin detection, privileged selectors, and AccessControl role holders found by binary-searching the deployment block in archive state, then checking `hasRole()`. It found that QUSDC's `DEFAULT_ADMIN_ROLE` is held by a single EOA.
+- **Deploy preflight**: opcode check against QIE's rules plus an `eth_call` deploy dry-run.
+- **On-chain response** (`contracts/`): `PolicyRegistry` anchors policy hashes. `TreasuryGuard` and `GuardedVault` enforce per-tx and daily limits; the off-chain guardian key can only pause. `npm run e2e:local` proves the loop.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph surfaces[Surfaces]
-    UI[web/ dashboard]
-    CLI[src/cli shadowfork]
-    GHA[action.yml CI gate]
+  subgraph clients[Your tools]
+    F[Foundry / Hardhat / viem / wallet]
+    HP[hardhat-shadowfork]
+    CLI[npx shadowfork]
+    WEB[web/]
   end
-  subgraph core[src/core]
-    RPC[rpc.ts seam: failover, fixtures]
-    TR[trace.ts explainer]
-    SC[scan.ts risk scanner]
-    CP[compat.ts preflight]
-    OR[oracle.ts feed health]
-    PO[policy.ts + engine.ts]
+  RPC[src/proxy: JSON-RPC endpoint /rpc]
+  subgraph engine[src/engine]
+    ST[state.ts: lazy fork of QIE archive + journaled overlay]
+    TR[tracer.ts: callTracer / prestate diff / gas profile]
+    EN[engine.ts: Paris+PUSH0, QIE fee floor]
+    RG[regress.ts]
+    VF[verify.ts]
   end
-  SRV[src/server: API, indexer, SSE, SQLite]
-  QIE[(QIE mainnet RPC 1..5)]
-  SOL[contracts/: PolicyRegistry, TreasuryGuard, GuardedVault]
-  UI --> SRV --> core
-  CLI --> core
-  GHA --> CLI
-  RPC --> QIE
-  SRV -- pause_guard, guardian key --> SOL
-  SOL -- Blocked / GuardPaused events --> SRV
+  SEAM[src/core/rpc.ts: failover, batching, fixtures]
+  QIE[(QIE mainnet archive RPC)]
+  F --> RPC
+  HP --> RPC
+  WEB --> RPC
+  CLI --> engine
+  RPC --> engine
+  RPC -- other methods --> SEAM
+  engine --> SEAM --> QIE
 ```
-
-Every box is a folder or a file. See [docs/architecture.md](docs/architecture.md) for the design decisions and [docs/qie-integration.md](docs/qie-integration.md) for everything we learned about QIE's RPC.
-
-## Verification
-
-| Check | Command | Result |
-|---|---|---|
-| Engine tests (policy hashing, rules, bytecode, compat, reverts, plus a recorded mainnet swap replayed offline) | `npm test` | 18 passing |
-| Contract tests (limits, daily window, fail-closed, guardian cannot escalate) | `npm run contracts:test` | 15 passing |
-| End-to-end: deploy, guard demo, indexing, alerts, live guardian pause, escalation refused | `npm run e2e:local` | PASS |
-| Our own contracts pass QIE preflight with live deploy dry-run (~0.72M and ~1.11M gas) | CI job `qie-preflight` | PASS |
-| Typecheck | `npx tsc --noEmit` | clean |
 
 ## What is real, what is not yet
 
-- **Real:** every number on the dashboard comes from QIE mainnet. Tracing, scanning, oracle health, preflight and monitoring all run against live chain state. The response loop is proven on a local chain by `npm run e2e:local`.
-- **Pending a funded key:** the mainnet deployment of the three contracts. The scripts are ready (`npm run contracts:deploy:mainnet`). Until they are deployed, the Policies page says "Not anchored" rather than pretending otherwise.
-- **Not built (roadmap):** source-level static analysis (Slither), fuzzing, forked simulation of unsigned transactions (QIE has no `debug_traceCall`, so this needs a local fork), the AI copilot, the Python SDK and the MCP server. QIE already ships an official Wallet MCP, so we did not duplicate it.
-- **Limits:** state "after" values are end-of-block (QIE ignores `diffMode`). The UI says so when a block has more than one transaction. Role discovery reads the deployment window (first 10k blocks) and then verifies current holders with `hasRole()`, so roles granted later are missed.
+- **Real:** every number above comes from QIE mainnet. The engine, the endpoint, regression, the CLI, the Hardhat plugin and the web app all run against live chain state.
+- **Pending a funded key:** mainnet deployment of `PolicyRegistry`, `TreasuryGuard` and `GuardedVault`. Run `npm run keys`, fund the printed deployer, then `npm run contracts:deploy:mainnet`.
+- **Not built:** source-level static analysis, fuzzing, an AI copilot, a Python SDK.
+- **Limits:** see [docs/engine.md](docs/engine.md#limits).
 
 ## Repository
 
 ```text
-src/core/        chain seam, tracer, scanner, preflight, oracle, policy engine (shared by everything)
-src/server/      Fastify API, indexer loop, SQLite store, response actions, SSE
-src/cli/         the shadowfork CLI
-web/             React + Tailwind dashboard
-contracts/       Solidity (Shanghai target), Hardhat tests, deploy and demo scripts
-policies/        default mainnet policy and examples
-fixtures/        Cancun vs Shanghai artifacts used by tests and the preflight demo
-recon/           research brief and RPC spike log from hour one
+src/engine/      the EVM engine: lazy fork state, tracer, replay, simulate, regression, verification
+src/proxy/       the JSON-RPC endpoint
+src/cli/         npx shadowfork
+src/core/        RPC seam, decoders, scanner, preflight, oracle, policy engine
+src/server/      web API, monitor, SQLite, SSE (serves /rpc too)
+web/             React + Tailwind app
+packages/hardhat-shadowfork/   Hardhat plugin
+contracts/       PolicyRegistry, TreasuryGuard, GuardedVault (+ QUSDC v2 demo candidate)
+fixtures/        recorded mainnet RPC responses, QUSDC source and candidates
+docs/            engine.md, qie-integration.md, architecture.md, verification/
 ```
 
-MIT licensed. Uses OpenZeppelin Contracts (MIT), viem (MIT), Fastify (MIT), React (MIT).
+MIT. Built on EthereumJS (MPL-2.0), viem (MIT), Fastify (MIT), OpenZeppelin Contracts (MIT), React (MIT).
