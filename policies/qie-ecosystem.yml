@@ -1,0 +1,51 @@
+# Default policy: watches live QIE mainnet infrastructure that every builder depends on.
+# Addresses were found by indexing mainnet on 2026-11-29 and confirmed by reading
+# symbol()/name() on chain (QUSDC, WQIE, QIEDEX-LP) and docs.qie.digital (oracle feeds).
+version: 1
+name: qie-ecosystem-watch
+network: qie-mainnet
+description: Watch QUSDC, WQIE, the busiest QIEDEX pair and the QIE Oracle feeds.
+dry_run: true            # on-chain responses are simulated until this is false
+contracts:
+  - "0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5"   # QUSDC
+  - "0x0087904d95bee9e5f24dc8852804b547981a9139"   # WQIE
+  - "0x73a3ccf7da7e473ed2e9994ae764f0e30f4e4dfe"   # QIEDEX-LP pair
+  - "0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17"   # QIE Oracle QIE/USD
+  - "0x4bb7012Fbc79fE4Ae9B664228977b442b385500d"   # QIE Oracle ETH/USD
+  - "0x9E596d809a20A272c788726f592c0d1629755440"   # QIE Oracle BTC/USD
+rules:
+  - id: ownership-change
+    on: ownership_changed
+    actions: [alert, webhook]
+  - id: admin-role-granted
+    on: role_granted
+    actions: [alert, webhook]
+  - id: proxy-upgrade
+    on: proxy_upgraded
+    severity: critical
+    actions: [alert, webhook]
+  - id: unlimited-approval
+    on: unlimited_approval
+    severity: low
+  - id: large-qusdc-transfer
+    on: large_transfer
+    token: "0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5"
+    threshold: "5000"
+    actions: [alert, webhook]
+  - id: large-wqie-transfer
+    on: large_transfer
+    token: "0x0087904d95bee9e5f24dc8852804b547981a9139"
+    threshold_usd: 2500
+    price_feed: QIE
+    max_price_age_seconds: 3600
+    actions: [alert]
+  - id: qiedex-liquidity-drop
+    on: liquidity_drop
+    contracts: ["0x73a3ccf7da7e473ed2e9994ae764f0e30f4e4dfe"]
+    threshold_percent: 20
+    window_seconds: 3600
+    actions: [alert, webhook, pause_guard]
+  - id: oracle-freshness
+    on: oracle_stale
+    max_age_seconds: 10800
+    actions: [alert, webhook]

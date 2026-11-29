@@ -35,3 +35,10 @@ Thumbs.db
 #   handoff.md    shared continuity. a teammate who slept needs to read it.
 #   memory.md     shared project knowledge.
 # See references/repo-hygiene.md before adding a markdown rule here.
+
+# Local runtime data
+data/
+contracts/artifacts/
+contracts/typechain-types/
+contracts/coverage/
+contracts/deployments/*.local.json

@@ -1,0 +1,19 @@
+# Policy for a protocol treasury protected on-chain by SentinelGuard.
+# Fill in your GuardedVault address after deploying contracts/ (see README).
+version: 1
+name: treasury-guard
+network: qie-mainnet
+dry_run: true
+contracts: []
+rules:
+  - id: guard-blocked
+    on: guard_blocked
+    severity: high
+    actions: [alert, webhook]
+  - id: treasury-paused
+    on: paused
+    actions: [alert]
+  - id: treasury-ownership
+    on: ownership_changed
+    severity: critical
+    actions: [alert, webhook]
