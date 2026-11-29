@@ -16,6 +16,8 @@ import { chainConfig } from "../core/chain.ts";
 import { QieRpc, RpcError } from "../core/rpc.ts";
 import { replayTransaction, traceCall, type CallRequest, type StateOverride, type TracerConfig } from "../engine/engine.ts";
 import { assetChanges, gasAdvice, simulateV1 } from "../engine/simulate.ts";
+import { regress } from "../engine/regress.ts";
+import { checkBytecode, simulateDeploy } from "../core/compat.ts";
 
 type Req = { jsonrpc: "2.0"; id: number | string | null; method: string; params?: unknown[] };
 
@@ -103,6 +105,22 @@ export function createProxy(rpc = new QieRpc(chainConfig(), "live")) {
       const o = (opts ?? {}) as { profile?: boolean };
       const r = await replayTransaction(rpc, hash as string, { tracer: "shadowforkTracer", tracerConfig: { withLog: true } }, { profile: o.profile ?? true });
       return { ...r, gas: gasAdvice(r.gasUsed, r.gasLimit), assetChanges: await assetChanges(rpc, r.callTrace, r.logs) };
+    },
+
+    /** Will this build run on QIE? Static opcode check + live deploy dry-run (no constructor args). */
+    async shadowfork_preflight([artifact]) {
+      const a = (artifact ?? {}) as { bytecode?: string; deployedBytecode?: string; abi?: { type: string; inputs?: unknown[] }[] };
+      if (!a.bytecode?.startsWith("0x")) throw new RpcError("expected { bytecode, deployedBytecode?, abi? }", -32602);
+      const stat = checkBytecode(a.deployedBytecode && a.deployedBytecode !== "0x" ? a.deployedBytecode : a.bytecode);
+      const ctorArgs = (a.abi ?? []).find((x) => x.type === "constructor")?.inputs?.length ?? 0;
+      const live = ctorArgs > 0 ? null : await simulateDeploy(rpc, a.bytecode);
+      return { ok: stat.ok && (!live || live.ok), static: stat, liveDeploy: live, liveSkipped: ctorArgs > 0 ? "constructor takes arguments" : undefined };
+    },
+
+    /** Replay the contract's real history against candidate runtime code. Can take a minute. */
+    async shadowfork_regress([address, runtime, opts]) {
+      const o = (opts ?? {}) as { limit?: number };
+      return regress(rpc, { address: address as string, candidateRuntime: runtime as string, limit: Math.min(o.limit ?? 25, 100) });
     },
 
     async shadowfork_capabilities() {

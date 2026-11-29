@@ -1,0 +1,8 @@
+{
+  "name": "hardhat-shadowfork",
+  "version": "0.1.0",
+  "description": "Hardhat tasks for QIE: deploy preflight against QIE's real EVM rules and upgrade regression against real mainnet history, via a Shadowfork RPC endpoint.",
+  "main": "index.js",
+  "license": "MIT",
+  "peerDependencies": { "hardhat": "^2.22.0" }
+}
