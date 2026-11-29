@@ -28,7 +28,7 @@ export function AlertPage({ id }: { id: string }) {
 
   return (
     <div className="enter space-y-6">
-      <a href="#/" className="text-sm text-muted hover:text-text">← Monitor</a>
+      <a href="#/monitor" className="text-sm text-muted hover:text-text">← Monitor</a>
       <div className="flex flex-wrap items-start gap-3">
         <Sev s={x.severity} />
         <div>

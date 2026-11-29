@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { useApi, useStream, type Health } from "./api";
 import { AlertPage } from "./pages/AlertPage";
 import { Overview } from "./pages/Overview";
+import { Landing } from "./pages/Landing";
+import { Regress } from "./pages/Regress";
+import { Replay } from "./pages/Replay";
+import { Simulate } from "./pages/Simulate";
 import { Policies } from "./pages/Policies";
 import { Preflight } from "./pages/Preflight";
 import { Scanner } from "./pages/Scanner";
@@ -21,10 +25,14 @@ function useRoute() {
 }
 
 const NAV = [
-  { href: "#/", key: "", label: "Monitor" },
-  { href: "#/tx", key: "tx", label: "Tx Inspector" },
-  { href: "#/scan", key: "scan", label: "Contract Scan" },
-  { href: "#/preflight", key: "preflight", label: "Deploy Preflight" },
+  { href: "#/", key: "", label: "Engine" },
+  { href: "#/simulate", key: "simulate", label: "Simulate" },
+  { href: "#/regress", key: "regress", label: "Regression" },
+  { href: "#/replay", key: "replay", label: "Replay" },
+  { href: "#/monitor", key: "monitor", label: "Monitor" },
+  { href: "#/tx", key: "tx", label: "Inspect" },
+  { href: "#/scan", key: "scan", label: "Scan" },
+  { href: "#/preflight", key: "preflight", label: "Preflight" },
   { href: "#/policies", key: "policies", label: "Policies" },
 ];
 
@@ -66,7 +74,11 @@ export function App() {
         </div>
       </header>
       <main className="relative mx-auto max-w-7xl px-5 py-8">
-        {page === "" && <Overview health={health.data} runtime={rt ?? undefined} />}
+        {page === "" && <Landing />}
+        {page === "simulate" && <Simulate />}
+        {page === "regress" && <Regress />}
+        {page === "replay" && <Replay hash={route[1]} />}
+        {page === "monitor" && <Overview health={health.data} runtime={rt ?? undefined} />}
         {page === "tx" && <TxInspector hash={route[1]} />}
         {page === "scan" && <Scanner address={route[1]} />}
         {page === "preflight" && <Preflight />}
@@ -74,7 +86,7 @@ export function App() {
         {page === "alert" && route[1] && <AlertPage id={route[1]} />}
       </main>
       <footer className="mx-auto max-w-7xl px-5 pb-10 text-xs text-faint">
-        Reads QIE mainnet through public RPCs. Every finding links to the frame, log, slot or call it came from. Sentinel never signs anything except an optional, pause-only guardian action.
+        A local EVM over QIE's archive state, verified transaction by transaction against the QIE node. JSON-RPC endpoint at <span className="mono">/rpc</span>. Sentinel never signs anything except an optional, pause-only guardian action.
       </footer>
     </div>
   );

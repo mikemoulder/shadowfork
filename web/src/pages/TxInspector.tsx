@@ -162,7 +162,7 @@ function fmtWord(w: string) {
   return n < 10n ** 15n ? n.toString() : short(w, 6);
 }
 
-function FrameView({ f }: { f: Frame }) {
+export function FrameView({ f }: { f: Frame }) {
   const [open, setOpen] = useState(f.depth < 3);
   const has = f.children.length > 0;
   return (

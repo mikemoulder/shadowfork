@@ -9,8 +9,13 @@ import { checkBytecode, probeOpcodes, simulateDeploy } from "../core/compat.ts";
 import { PolicyError, parsePolicy } from "../core/policy.ts";
 import { rpc as sharedRpc, RpcError } from "../core/rpc.ts";
 import { scanContract } from "../core/scan.ts";
-import { explainTransaction } from "../core/trace.ts";
+import { buildFrame, explainTransaction } from "../core/trace.ts";
 import { Sentinel } from "./sentinel.ts";
+import { createProxy } from "../proxy/server.ts";
+import { regress, type RegressionCase } from "../engine/regress.ts";
+import { diffTraces } from "../engine/verify.ts";
+import type { CallFrameOut } from "../engine/tracer.ts";
+import { randomUUID } from "node:crypto";
 import { Store } from "./store.ts";
 
 const rpc = sharedRpc();
@@ -159,6 +164,18 @@ app.post<{ Body: { source?: string } }>("/api/policies", async (req, reply) => {
   }
 });
 
+app.get("/api/verification", async () => {
+  const read = (f: string) => {
+    try {
+      return existsSync(resolve(f)) ? JSON.parse(readFileSync(resolve(f), "utf8")) : null;
+    } catch {
+      return null; // being written
+    }
+  };
+  const strip = (d: { results?: unknown[] } | null) => (d ? { ...d, results: undefined } : null);
+  return { engine: strip(read("docs/verification/engine-lazy.json")), gasAudit: read("docs/verification/gas-audit.json") };
+});
+
 app.get("/api/recent-txs", async () => {
   const rows = store.events({ limit: 300 }) as unknown as { tx: string; event: string | null; address: string; block: number }[];
   const seen = new Map<string, { hash: string; event: string | null; address: string; block: number }>();
@@ -185,6 +202,48 @@ app.get("/api/probe", async () => {
   probeCache = { at: Date.now(), v };
   return v;
 });
+
+// ── Execution engine: the RPC endpoint and the playground API ──
+const proxy = createProxy(rpc);
+app.post("/rpc", { bodyLimit: 8 * 1024 * 1024 }, async (req) => {
+  const b = req.body as never;
+  return Array.isArray(b) ? Promise.all((b as never[]).map((x) => proxy.handle(x))) : proxy.handle(b);
+});
+app.get("/rpc", async () => ({ name: "Sentinel RPC for QIE", chainId: rpc.config.chainId, usage: "POST JSON-RPC here", stats: proxy.stats }));
+
+app.post<{ Body: { call?: Record<string, string>; block?: number; balance?: string } }>("/api/simulate", async (req, reply) => {
+  const call = req.body?.call;
+  if (!call?.to && !call?.data) return reply.code(400).send({ error: "expected { call: { from, to, data, value?, gas? } }" });
+  const overrides = req.body?.balance && call.from ? { stateOverrides: { [call.from]: { balance: "0x" + BigInt(req.body.balance).toString(16) } } } : {};
+  const r = (await proxy.handle({ jsonrpc: "2.0", id: 1, method: "sentinel_simulate", params: [call, req.body?.block ?? "latest", { ...overrides, profile: true }] })) as { result?: unknown; error?: { message: string } };
+  if (r.error) return reply.code(422).send({ error: r.error.message });
+  const res = r.result as { trace: CallFrameOut | null };
+  return { ...res, tree: res.trace ? await buildFrame(res.trace as never, "0", 0) : null };
+});
+
+app.get<{ Params: { hash: string } }>("/api/replay/:hash", async (req, reply) => {
+  if (!isHash(req.params.hash)) return reply.code(400).send({ error: "expected a transaction hash" });
+  const r = (await proxy.handle({ jsonrpc: "2.0", id: 1, method: "sentinel_replay", params: [req.params.hash] })) as { result?: Record<string, unknown>; error?: { message: string } };
+  if (r.error) return reply.code(422).send({ error: r.error.message });
+  const node = await rpc.call<CallFrameOut>("debug_traceTransaction", [req.params.hash, { tracer: "callTracer" }]).catch(() => null);
+  const ct = r.result!.callTrace as CallFrameOut;
+  return { ...r.result, tree: ct ? await buildFrame(ct as never, "0", 0) : null, nodeAgreement: node ? diffTraces(ct, node) : null };
+});
+
+// Regression runs take tens of seconds: run as a job, poll for progress.
+const jobs = new Map<string, { status: "running" | "done" | "failed"; cases: RegressionCase[]; report?: unknown; error?: string; startedAt: number }>();
+app.post<{ Body: { address?: string; runtime?: string; limit?: number } }>("/api/regress", async (req, reply) => {
+  const { address, runtime } = req.body ?? {};
+  if (!address || !isAddress(address, { strict: false }) || !runtime?.startsWith("0x")) return reply.code(400).send({ error: "expected { address, runtime: 0x... }" });
+  const id = randomUUID();
+  const job = { status: "running" as const, cases: [] as RegressionCase[], startedAt: Date.now() } as { status: "running" | "done" | "failed"; cases: RegressionCase[]; report?: unknown; error?: string; startedAt: number };
+  jobs.set(id, job);
+  regress(rpc, { address, candidateRuntime: runtime, limit: Math.min(req.body?.limit ?? 25, 100), onCase: (c) => job.cases.push(c) })
+    .then((r) => Object.assign(job, { status: "done", report: r }))
+    .catch((e) => Object.assign(job, { status: "failed", error: (e as Error).message }));
+  return { id };
+});
+app.get<{ Params: { id: string } }>("/api/regress/:id", async (req, reply) => jobs.get(req.params.id) ?? reply.code(404).send({ error: "no such job" }));
 
 // Server-sent events: alerts, indexed events, status. One-way, survives proxies.
 app.get("/api/stream", (req, reply) => {
