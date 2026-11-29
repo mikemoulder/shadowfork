@@ -29,3 +29,14 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm ci --prefix contracts && npm --prefix contracts run build
       - run: npx tsx src/cli/main.ts preflight contracts/artifacts/contracts/PolicyRegistry.sol/PolicyRegistry.json contracts/artifacts/contracts/TreasuryGuard.sol/TreasuryGuard.json contracts/artifacts/contracts/GuardedVault.sol/GuardedVault.json
+  engine-vs-node:
+    # Live differential check: re-execute recent QIE mainnet transactions in our EVM and diff
+    # every call frame against the QIE node. Network-dependent, so it reports but never blocks.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx shadowfork verify --count 10
