@@ -53,3 +53,4 @@ web/dist/
 
 # design checker output written beside the page
 web/public/.taste-skill/
+.wrangler/
