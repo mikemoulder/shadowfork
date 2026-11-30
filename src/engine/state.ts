@@ -29,11 +29,43 @@ export interface ForkStats {
   accountFetches: number;
   storageFetches: number;
   rpcMs: number;
+  prefetched?: number;
 }
 
 export interface PreRecord {
   accounts: Map<string, { balance: bigint; nonce: bigint; code: Uint8Array } | null>;
   storage: Map<string, Map<string, Uint8Array>>; // address -> slot -> value
+}
+
+/** Base-layer state is immutable per block, so every fork at the same block shares one cache. */
+const BLOCK_CACHE = new Map<string, { accounts: Map<string, Promise<RemoteAccount>>; storage: Map<string, Promise<Uint8Array>> }>();
+function blockCache(chainId: number, block: number) {
+  const k = `${chainId}:${block}`;
+  let c = BLOCK_CACHE.get(k);
+  if (!c) {
+    c = { accounts: new Map(), storage: new Map() };
+    BLOCK_CACHE.set(k, c);
+    while (BLOCK_CACHE.size > 32) BLOCK_CACHE.delete(BLOCK_CACHE.keys().next().value!);
+  }
+  return c;
+}
+
+/**
+ * Learned prefetch: for each (contract, selector) the accounts and slots a previous run read.
+ * Before executing, they are fetched in one JSON-RPC batch instead of one round trip per first read.
+ */
+const HINTS = new Map<string, { accounts: Set<string>; slots: Set<string> }>();
+export function hintKey(to: string | undefined, data: string | undefined) {
+  return `${(to ?? "create").toLowerCase()}:${(data ?? "0x").slice(0, 10)}`;
+}
+export function learnHints(key: string, pre: PreRecord) {
+  const h = HINTS.get(key) ?? { accounts: new Set<string>(), slots: new Set<string>() };
+  for (const a of pre.accounts.keys()) h.accounts.add(a);
+  for (const [a, m] of pre.storage) for (const slot of m.keys()) h.slots.add(`${a}|${slot}`);
+  HINTS.set(key, h);
+}
+export function hintsFor(key: string) {
+  return HINTS.get(key);
 }
 
 export class ForkStateManager extends SimpleStateManager {
@@ -48,6 +80,41 @@ export class ForkStateManager extends SimpleStateManager {
     readonly blockNumber: number,
   ) {
     super();
+    const c = blockCache(rpc.config.chainId, blockNumber);
+    this.remoteAccounts = c.accounts;
+    this.remoteStorage = c.storage;
+  }
+
+  /** Fetch many accounts and slots in a few JSON-RPC batches (the learned prefetch). */
+  async prefetch(accounts: Iterable<string>, slots: Iterable<string>) {
+    const tag = toHex(this.blockNumber);
+    const acc = [...accounts].filter((a) => !this.remoteAccounts.has(a));
+    const sl = [...slots].filter((k) => !this.remoteStorage.has(k.replace("|", "_")));
+    if (!acc.length && !sl.length) return 0;
+    const calls: [string, unknown[]][] = [];
+    for (const a of acc) calls.push(["eth_getBalance", [a, tag]], ["eth_getTransactionCount", [a, tag]], ["eth_getCode", [a, tag]]);
+    for (const k of sl) {
+      const [a, slot] = k.split("|");
+      calls.push(["eth_getStorageAt", [a, slot, tag]]);
+    }
+    const t = Date.now();
+    const out: string[] = [];
+    for (let i = 0; i < calls.length; i += 60) out.push(...(await this.rpc.batch<string>(calls.slice(i, i + 60))));
+    this.stats.rpcMs += Date.now() - t;
+    let j = 0;
+    for (const a of acc) {
+      const [bal, nonce, code] = [out[j++], out[j++], out[j++]];
+      const c = code && code !== "0x" ? hexToBytes(code as `0x${string}`) : EMPTY;
+      const balance = BigInt(bal);
+      const n = BigInt(nonce);
+      this.remoteAccounts.set(a, Promise.resolve({ balance, nonce: n, code: c, exists: balance !== 0n || n !== 0n || c.length > 0 }));
+    }
+    for (const k of sl) {
+      const b = unpadBytes(hexToBytes(out[j++] as `0x${string}`));
+      this.remoteStorage.set(k.replace("|", "_"), Promise.resolve(b.length === 1 && b[0] === 0 ? EMPTY : b));
+    }
+    this.stats.prefetched = (this.stats.prefetched ?? 0) + acc.length + sl.length;
+    return acc.length + sl.length;
   }
 
   // ── remote base layer ──
@@ -94,6 +161,9 @@ export class ForkStateManager extends SimpleStateManager {
 
   /** Seed the base layer from a node prestate (debug_traceTransaction prestateTracer): one call instead of dozens. */
   seed(pre: Record<string, { balance?: string; nonce?: number; code?: string; storage?: Record<string, string> }>) {
+    // A transaction's pre-state includes earlier transactions of its block: keep it out of the shared block cache.
+    this.remoteAccounts = new Map(this.remoteAccounts);
+    this.remoteStorage = new Map(this.remoteStorage);
     for (const [a, v] of Object.entries(pre)) {
       const addr = a.toLowerCase();
       const code = v.code && v.code !== "0x" ? hexToBytes(v.code as `0x${string}`) : EMPTY;

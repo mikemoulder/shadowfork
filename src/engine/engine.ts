@@ -16,7 +16,7 @@ import { createFeeMarket1559Tx, createLegacyTx, createTxFromRPC, type TypedTrans
 import { Account, bytesToHex, createAddressFromString, hexToBytes, type Address } from "@ethereumjs/util";
 import { createVM, runTx, type VM } from "@ethereumjs/vm";
 import type { QieRpc, RawTx } from "../core/rpc.ts";
-import { ForkStateManager } from "./state.ts";
+import { ForkStateManager, hintKey, hintsFor, learnHints } from "./state.ts";
 import { prestate, Tracer, type AccountOut, type CallFrameOut, type GasProfile } from "./tracer.ts";
 
 export const MIN_GAS_MULTIPLIER = { num: 1n, den: 2n };
@@ -148,6 +148,10 @@ export class Fork {
     const tracer = opts.trace || opts.profile ? new Tracer({ withLog: cfg.withLog ?? true, profile: opts.profile }) : null;
     tracer?.attach(vm.evm as never);
     const before = { ...this.state.stats };
+    const hk = hintKey(tx.to?.toString(), bytesToHex(tx.data));
+    const h = hintsFor(hk);
+    // Best effort: a failed prefetch only means the reads happen lazily, as before.
+    if (h && process.env.SHADOWFORK_PREFETCH !== "0") await this.state.prefetch(h.accounts, h.slots).catch(() => 0);
     const t0 = Date.now();
     this.state.startRecording();
     let res;
@@ -164,6 +168,7 @@ export class Fork {
       tracer?.release();
     }
     const pre = this.state.stopRecording();
+    learnHints(hk, pre);
     const sender = tx.getSenderAddress();
     // QIE bills at least half the gas limit (Ethermint min-gas-multiplier). EthereumJS billed actual gas.
     const charged = qieCharged(res.totalGasSpent, tx.gasLimit);
