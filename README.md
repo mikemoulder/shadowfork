@@ -4,7 +4,7 @@
 
 Track: **Developer Infrastructure & Tooling** · Chain: **QIE mainnet (1990)** · No API keys, no token.
 
-**Live:** [https://shadowfork.pages.dev](https://shadowfork.pages.dev) · JSON-RPC endpoint at [`https://shadowfork.pages.dev/rpc`](https://shadowfork.pages.dev/rpc) · tools at [`/app/`](https://shadowfork.pages.dev/app/) · docs at [`/docs/`](https://shadowfork.pages.dev/docs/) · [endpoint status](https://shadowfork.pages.dev/app/#/status) · source on [GitHub](https://github.com/mikemoulder/shadowfork)
+**Live:** [https://shadowfork.pages.dev](https://shadowfork.pages.dev) · JSON-RPC endpoint at [`https://shadowfork.pages.dev/rpc`](https://shadowfork.pages.dev/rpc) · tools at [`/app/`](https://shadowfork.pages.dev/app/) · docs at [`/docs/`](https://shadowfork.pages.dev/docs/) · [endpoint status](https://shadowfork.pages.dev/app/#/status) · source on [GitHub](https://github.com/mikemoulder/shadowfork) · npm: [`shadowfork`](https://www.npmjs.com/package/shadowfork), [`hardhat-shadowfork`](https://www.npmjs.com/package/hardhat-shadowfork)
 
 ```text
 $ curl $QIE_RPC -d '{"method":"debug_traceCall", ...}'
