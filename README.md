@@ -42,7 +42,7 @@ Engine internals, rules and verification: **[docs/engine.md](docs/engine.md)**.
 | Check | Result |
 |---|---|
 | Independent re-execution of recent mainnet transactions (`npx shadowfork verify`): every call frame's type, from, to, input, output, error, value and gasUsed, plus status, logs and billed gas | **40/40 transactions identical, 89 call frames** ([docs/verification/engine-lazy.json](docs/verification/engine-lazy.json)) |
-| Engine tests, offline, from recorded mainnet responses (`npm test`) | 25 passing, including a frame-by-frame match on a QIEDEX swap and a CREATE-in-CREATE factory, the Shanghai negative control, and the QUSDC regression cases |
+| Engine tests, offline, from recorded mainnet responses (`npm test`) | 27 passing, including a frame-by-frame match on a QIEDEX swap and a CREATE-in-CREATE factory, the Shanghai negative control, and the QUSDC regression cases |
 | Regression baseline fidelity (baseline replay == what happened on chain) | 25/25 on QUSDC history |
 | Contract tests (`npm run contracts:test`) | 15 passing |
 
@@ -59,6 +59,23 @@ Every recent transaction that touched the contract runs twice from the identical
 | Recompiled deployed source | every transaction identical |
 | v2 adding `version()` and `mintBatch()` | **no behaviour change**. Several transactions would exceed their original, tightly estimated gas limits; reported separately |
 | v2 with a "simplified" `transferFrom` that checks the allowance of `to` instead of `msg.sender` | **real QIEDEX swaps now revert** (`TransferHelper::transferFrom: transferFrom failed`). Lending calls where spender == recipient are correctly unaffected |
+
+## Before you sign, and before you upgrade
+
+| Check | What it does | Measured on mainnet |
+|---|---|---|
+| **Transaction preview** (`shadowfork_preview`, `npx shadowfork preview`) | What a wallet should show: what you send and receive, allowances you grant, contracts that run (unverified ones flagged), the fee in QIE and USD, and warnings | Flags an unlimited QUSDC allowance to an address with no code as danger |
+| **Revert explainer** (`shadowfork_explain`, and every failed simulation) | Finds the frame where the failure started, decodes `Error`, `Panic` and custom errors from verified ABIs, and suggests the fix | `QiedexRouter: EXPIRED`, `INSUFFICIENT_OUTPUT_AMOUNT`, `ERC20InsufficientBalance(...)` decoded with fixes |
+| **Sandwich exposure** (`shadowfork_sandwich`) | Front-run, your swap and back-run on one fork per attack size: the output a bot can take within your slippage | 100 QIE swap with `amountOutMin` 0: a front-run took 33.8% of the output; with 5% slippage allowed, 2.8% |
+| **Storage layout check** (`npx shadowfork layout`) | Recompiles the deployed contract's verified source with its exact compiler and compares slots with your build | A QUSDC build that only reorders its parents moves every variable by one slot |
+| **Invariant fuzzing** (`npx shadowfork fuzz`) | Seeded transfer/approve/transferFrom sequences between real holders on a fork, checking supply, conservation, liveness, allowance, events and inherited state | The broken transferFrom fails liveness; the reordered build fails inherited state before any transfer |
+| **Continuous verification** (`/app/#/status`) | The server re-executes fresh mainnet transactions every hour and diffs them against the node | Run history on the status page |
+
+Simulation is also faster: base state is shared per block, and the accounts and slots a function read last time are fetched in one batch, so a cold swap simulation dropped from 4.0 s to 1.3 s (0.23 s at the same block).
+
+| Wallet preview with sandwich check | Layout check and invariant fuzzing |
+|---|---|
+| ![Preview](docs/screenshots/preview.png) | ![Checks](docs/screenshots/regress-checks.png) |
 
 ## Gas audit
 
