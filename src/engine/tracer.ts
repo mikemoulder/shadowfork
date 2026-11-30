@@ -21,6 +21,8 @@ export interface CallFrameOut {
   output?: string;
   error?: string;
   revertReason?: string;
+  /** The opcode the frame was executing when it failed (REVERT, INVALID, an out-of-gas op...). Not in geth's format. */
+  failOp?: string;
   calls?: CallFrameOut[];
   logs?: { address: string; topics: string[]; data: string; position: string }[];
 }
@@ -104,8 +106,10 @@ export class Tracer {
     this.detach?.();
   }
 
+  private lastOp = new Map<number, string>();
   private onStep(s: { opcode: { name: string }; stack: bigint[]; memory: Uint8Array; address: { toString(): string }; depth: number; gasLeft: bigint }) {
     const name = s.opcode.name;
+    this.lastOp.set(s.depth, name);
     const st = s.stack;
     const top = (i: number) => st[st.length - 1 - i];
     const addr = s.address.toString();
@@ -177,6 +181,7 @@ export class Tracer {
     f.output = e.returnValue?.length ? bytesToHex(e.returnValue) : "0x";
     if (this.stack.length === 0) this.topExecGas = e.executionGasUsed;
     if (e.exceptionError) {
+      f.failOp = this.lastOp.get(f._depth);
       f.error = e.exceptionError.error === "revert" ? "execution reverted" : e.exceptionError.error;
       const reason = e.returnValue ? decodeRevertReason(e.returnValue) : undefined;
       if (reason) f.revertReason = reason;
