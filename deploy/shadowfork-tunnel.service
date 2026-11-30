@@ -1,0 +1,13 @@
+[Unit]
+Description=Cloudflare quick tunnel for Shadowfork
+After=shadowfork.service
+Wants=shadowfork.service
+
+[Service]
+User=ubuntu
+ExecStart=/home/ubuntu/.local/bin/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8787
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

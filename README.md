@@ -4,6 +4,8 @@
 
 Track: **Developer Infrastructure & Tooling** · Chain: **QIE mainnet (1990)** · No API keys, no token.
 
+**Live:** https://acquisition-boot-experimental-necessary.trycloudflare.com · JSON-RPC endpoint at [`https://acquisition-boot-experimental-necessary.trycloudflare.com/rpc`](https://acquisition-boot-experimental-necessary.trycloudflare.com/rpc) · tools at [`/app/`](https://acquisition-boot-experimental-necessary.trycloudflare.com/app/) · docs at [`/docs/`](https://acquisition-boot-experimental-necessary.trycloudflare.com/docs/) · [endpoint status](https://acquisition-boot-experimental-necessary.trycloudflare.com/app/#/status)
+
 ```text
 $ curl $QIE_RPC -d '{"method":"debug_traceCall", ...}'
 {"error":{"code":-32601,"message":"the method debug_traceCall does not exist/is not available"}}

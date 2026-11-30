@@ -1,0 +1,19 @@
+[Unit]
+Description=Shadowfork (QIE EVM engine, RPC endpoint, web app)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/qie
+Environment=NODE_ENV=production
+Environment=PORT=8787
+Environment=HOST=127.0.0.1
+Environment=QIE_NETWORK=mainnet
+Environment=SHADOWFORK_DB=/home/ubuntu/qie/data/live.db
+ExecStart=/usr/bin/npm start
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
