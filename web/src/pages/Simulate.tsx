@@ -113,7 +113,7 @@ export function Simulate() {
             <textarea value={form.data} onChange={set("data")} spellCheck={false} rows={3} className="mono mt-1 w-full rounded-lg border border-line bg-ink p-3 text-[12px] text-text outline-none focus:border-signal/60" />
           </label>
         </div>
-        <button onClick={run} disabled={busy} className="mt-4 h-11 rounded-lg bg-signal px-6 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-60">
+        <button onClick={run} disabled={busy} className="mt-4 h-11 rounded-lg bg-signal px-6 text-sm font-medium text-white hover:brightness-110 disabled:opacity-60">
           {busy ? "Executing on a fork of QIE mainnet…" : "Simulate"}
         </button>
       </Panel>

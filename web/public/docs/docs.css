@@ -1,0 +1,50 @@
+/* Docs layout on the page's design system (tokens from /assets/system.css) */
+:root {
+  --p-bg: #dfdedb; --p-surface: #d3d2ce; --p-ink: #26251e; --p-muted: #5a5850;
+  --p-accent: #2456d6; --p-accent-ink: #ffffff; --p-action: #2456d6; --p-action-ink: #ffffff;
+  --p-inv-bg: #26251e; --p-inv-surface: #313029; --p-inv-ink: #dfdedb; --p-inv-muted: #9e9d99;
+  --p-inv-accent: #dfdedb; --p-inv-accent-ink: #26251e; --p-inv-action: #dfdedb; --p-inv-action-ink: #26251e;
+  --font-display: "Onest", system-ui, sans-serif;
+  --font-text: "Onest", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --display-weight: 400; --display-tracking: -0.035em; --display-tracking-xl: -0.04em;
+}
+.docs { display: grid; grid-template-columns: 220px minmax(0, 1fr) 200px; gap: var(--s-8); padding-top: calc(var(--nav) + var(--s-8)); padding-bottom: var(--s-9); align-items: start; }
+.docs__side, .docs__toc { position: sticky; top: calc(var(--nav) + var(--s-6)); font-size: 15px; }
+.docs__side ul, .docs__toc ul { list-style: none; margin: var(--s-2) 0 var(--s-6); padding: 0; display: grid; gap: 2px; }
+.docs__side a, .docs__toc a { display: block; padding: 6px 10px; margin-left: -10px; border-radius: var(--r-sm); color: var(--ink); text-decoration: none; }
+.docs__side a:hover, .docs__toc a:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.docs__side a[aria-current="page"] { background: color-mix(in srgb, var(--p-accent) 12%, transparent); color: var(--p-accent); font-weight: 500; }
+.docs__toc a { color: var(--muted); font-size: 14px; }
+.doc { min-width: 0; max-width: 760px; }
+.doc__summary { color: var(--muted); font-size: 15px; margin: 0 0 var(--s-3); }
+.doc h1 { font: var(--display-weight) clamp(34px, 2vw + 22px, 48px)/1.08 var(--font-display); letter-spacing: var(--display-tracking); margin: 0 0 var(--s-6); }
+.doc h2 { font: var(--display-weight) 28px/1.2 var(--font-display); letter-spacing: -0.02em; margin: var(--s-8) 0 var(--s-4); scroll-margin-top: calc(var(--nav) + var(--s-5)); }
+.doc h3 { font: 500 19px/1.3 var(--font-text); margin: var(--s-6) 0 var(--s-3); }
+.doc p, .doc li { font-size: 16px; line-height: 1.7; }
+.doc a { color: var(--p-accent); text-underline-offset: 3px; }
+.doc code { font-family: var(--font-mono); font-size: .88em; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 1px 5px; border-radius: 4px; }
+.doc pre { background: var(--p-inv-bg); color: var(--p-inv-ink); padding: var(--s-5); border-radius: var(--r-md); overflow-x: auto; margin: var(--s-5) 0; }
+.doc pre code { background: none; padding: 0; font-size: 13.5px; line-height: 1.65; color: inherit; }
+.doc table { width: 100%; border-collapse: collapse; margin: var(--s-5) 0; font-size: 15px; display: block; overflow-x: auto; }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); line-height: 1.55; }
+.doc th { font-weight: 500; color: var(--muted); font-size: 13px; }
+.doc td:first-child { white-space: nowrap; }
+.doc__pager { display: flex; justify-content: space-between; gap: var(--s-5); margin-top: var(--s-9); padding-top: var(--s-6); border-top: 1px solid var(--line); }
+.doc__pager a { display: grid; gap: 2px; text-decoration: none; color: var(--ink); font-weight: 500; padding: var(--s-3) var(--s-4); border: 1px solid var(--line); border-radius: var(--r-md); min-width: 200px; }
+.doc__pager a.next { text-align: right; }
+.doc__pager a:hover { border-color: var(--p-accent); }
+.docs__foot { border-top: 1px solid var(--line); padding: var(--s-6) 0; font-size: 14px; color: var(--muted); }
+.docs__foot .wrap { display: flex; justify-content: space-between; gap: var(--s-5); }
+.docs__foot a { color: var(--ink); }
+@media (max-width: 1100px) { .docs { grid-template-columns: 200px minmax(0, 1fr); } .docs__toc { display: none; } }
+@media (max-width: 760px) {
+  .docs { grid-template-columns: minmax(0, 1fr); gap: var(--s-5); padding-top: calc(var(--nav) + var(--s-6)); }
+  .docs__side { position: static; border-bottom: 1px solid var(--line); padding-bottom: var(--s-4); }
+  .docs__side ul { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: var(--s-4); }
+  .docs__side a { margin-left: 0; padding: 8px 10px; }
+  .doc td:first-child { white-space: normal; }
+}
+.doc ol, .doc ul { padding-left: 1.4em; margin: var(--s-4) 0; }
+.doc ol { list-style: decimal; } .doc ul { list-style: disc; }
+.doc li + li { margin-top: var(--s-2); }

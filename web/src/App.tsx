@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useApi, useStream, type Health } from "./api";
 import { AlertPage } from "./pages/AlertPage";
 import { Overview } from "./pages/Overview";
-import { Landing } from "./pages/Landing";
 import { Regress } from "./pages/Regress";
 import { Replay } from "./pages/Replay";
 import { Simulate } from "./pages/Simulate";
@@ -25,7 +24,6 @@ function useRoute() {
 }
 
 const NAV = [
-  { href: "#/", key: "", label: "Engine" },
   { href: "#/simulate", key: "simulate", label: "Simulate" },
   { href: "#/regress", key: "regress", label: "Regression" },
   { href: "#/replay", key: "replay", label: "Replay" },
@@ -49,14 +47,13 @@ export function App() {
       <div className="grid-bg pointer-events-none absolute inset-x-0 top-0 h-80 opacity-40" />
       <header className="sticky top-0 z-20 border-b border-line bg-ink/85 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-5">
-          <a href="#/" className="flex items-center gap-2.5">
+          <a href="/" className="flex items-center gap-2.5">
             <svg viewBox="0 0 32 32" className="h-6 w-6" aria-hidden>
-              <path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="var(--color-signal)" />
-              <path d="m11 16 3.5 3.5L21.5 12" stroke="var(--color-ink)" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              <g fill="var(--color-text)"><rect x="2.7" y="3.3" width="26.7" height="7.3" rx="3.7" /><rect x="2.7" y="12.3" width="18.7" height="7.3" rx="3.7" /><rect x="2.7" y="21.3" width="10.7" height="7.3" rx="3.7" /></g>
             </svg>
             <span className="text-[15px] font-semibold tracking-tight">Shadowfork</span>
           </a>
-          <nav className="flex gap-1 overflow-x-auto text-[13px]">
+          <nav className="flex gap-1 overflow-x-auto text-[13px]" aria-label="Tools">
             {NAV.map((n) => (
               <a key={n.key} href={n.href} className={`whitespace-nowrap rounded-md px-3 py-1.5 transition-colors ${page === n.key ? "bg-panel-2 text-text" : "text-muted hover:text-text"}`}>
                 {n.label}
@@ -68,14 +65,14 @@ export function App() {
               <span className={`h-2 w-2 rounded-full ${connected && !rt?.lastError ? "live-dot bg-ok" : "bg-med"}`} />
               {connected ? (rt?.lastError ? "degraded" : "live") : "connecting"}
             </span>
+            <a href="/docs/" className="hover:text-text">Docs</a>
             <span className="mono">QIE mainnet · 1990</span>
             {rt?.head && <span className="mono text-faint">#{rt.head.toLocaleString("en-US")}</span>}
           </div>
         </div>
       </header>
       <main className="relative mx-auto max-w-7xl px-5 py-8">
-        {page === "" && <Landing />}
-        {page === "simulate" && <Simulate />}
+        {(page === "" || page === "simulate") && <Simulate />}
         {page === "regress" && <Regress />}
         {page === "replay" && <Replay hash={route[1]} />}
         {page === "monitor" && <Overview health={health.data} runtime={rt ?? undefined} />}

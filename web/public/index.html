@@ -128,11 +128,11 @@
     #endpoint .ui-code, #how .ui-code { width: 310px; }
     #endpoint .ui-code__pre, #how .ui-code__pre { font-size: 10.5px; }
     #verified .ui-term__n, #verified .ui-term__t, #verified .ui-term__dim { display: none; }
-    #findings .frame--split { height: 520px; }
+    #findings .frame--split { height: 760px; }
   }
   #how .panel { --p-h: 336px; }
   #regression .frame { --ratio: 80%; }
-  @media (max-width: 639px) { #endpoint .panel { --p-h: 180px; } #how .panel { --p-h: 220px; } }
+  @media (max-width: 639px) { #endpoint .panel { --p-h: 180px; } #how .panel { --p-h: 280px; } }
 </style>
 </head>
 <body>
@@ -548,10 +548,9 @@
         </div>
         <div class="faq span-6 start-7">
           <div class="faq__item"><h3>Does it send my transactions?</h3><p>No. Simulation and tracing run in a local EVM. Calls Shadowfork does not answer itself are passed to QIE unchanged.</p></div>
-          <div class="faq__item"><h3>Do I need an API key?</h3><p>No. It reads QIE's public archive RPCs, with failover across rpc1 to rpc5.</p></div>
-          <div class="faq__item"><h3>How do I know it matches QIE?</h3><p>Run npx shadowfork verify. It replays recent mainnet transactions and diffs every call frame against the node.</p></div>
-          <div class="faq__item"><h3>What does it not cover?</h3><p>Cosmos-side state such as staking and IBC, which the EVM cannot see. A cold call takes 2 to 5 seconds of archive reads.</p></div>
-          <div class="faq__item"><h3>Can I run it myself?</h3><p>Yes. It is one Node process, MIT licensed, with a Dockerfile in the repository.</p></div>
+                    <div class="faq__item"><h3>How do I know it matches QIE?</h3><p>Run npx shadowfork verify. It replays recent mainnet transactions and diffs every call frame against the node.</p></div>
+          <div class="faq__item"><h3>Which transactions can it not simulate?</h3><p>Ones that depend on Cosmos-side state such as staking and IBC, which the EVM cannot see. A cold call takes 2 to 5 seconds.</p></div>
+          <div class="faq__item"><h3>Can I host Shadowfork myself?</h3><p>Yes. It is one Node process, MIT licensed, with a Dockerfile in the repository.</p></div>
         </div>
       </div>
     </div>
@@ -585,6 +584,10 @@
     </div>
   </div>
 </footer>
+
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="/app/#/simulate">Try the simulator</a>
+</nav>
 
 <script type="module" src="assets/system.js"></script>
 <script type="module" src="assets/motion/motion.js"></script>

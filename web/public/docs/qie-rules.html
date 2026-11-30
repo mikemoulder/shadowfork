@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>QIE rules: Shadowfork docs</title>
+<meta name="description" content="How QIE mainnet differs from the EVM most tools assume, measured on chain.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#dfdedb">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/system.css">
+<link rel="stylesheet" href="/assets/motion/motion.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#doc">Skip to content</a>
+    <a class="nav__logo" href="/"><span class="mark" data-mark="stack" aria-hidden="true"></span>Shadowfork</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="/#product">Tracer</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#endpoint">Endpoint</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#regression">Regression</a></div>
+      <div class="nav__item"><a class="nav__link" href="/docs/" aria-current="page">Docs</a></div>
+    </nav>
+    <div class="nav__actions"><a class="btn btn--primary" href="/app/#/simulate">Try the simulator</a></div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+<div class="wrap docs">
+  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html">Simulate and replay</a></li><li><a href="regression.html">Upgrade regression</a></li><li><a href="cli.html">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html" aria-current="page">QIE rules</a></li><li><a href="architecture.html">Architecture</a></li></ul></nav>
+  <main class="doc" id="doc">
+    <p class="doc__summary">How QIE mainnet differs from the EVM most tools assume, measured on chain.</p>
+    <h1 id="qie-rules">QIE rules</h1><p>Each rule below was measured on QIE mainnet (chain 1990). <code>npx shadowfork probe</code> re-runs the probes.</p>
+<h2 id="evm-ruleset-paris-and-push0">EVM ruleset: Paris and PUSH0</h2><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>On QIE</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>PUSH0 (EIP-3855)</td>
+<td>yes</td>
+<td>runs in an <code>eth_call</code> deploy simulation</td>
+</tr>
+<tr>
+<td>Initcode metering (EIP-3860)</td>
+<td>no</td>
+<td>two factory transactions were 2 gas per initcode word off with it on, and matched with it off; a 50,000-byte initcode is accepted</td>
+</tr>
+<tr>
+<td>Warm coinbase (EIP-3651)</td>
+<td>no</td>
+<td><code>BALANCE(COINBASE)</code> costs 2,606 gas, the cold price</td>
+</tr>
+<tr>
+<td>TSTORE, TLOAD, MCOPY, BLOBBASEFEE</td>
+<td>no</td>
+<td><code>invalid opcode: opcode 0x5c not defined</code></td>
+</tr>
+</tbody></table>
+<p>Compile for QIE with <code>evmVersion: &quot;shanghai&quot;</code> or older. <code>npx shadowfork preflight artifact.json</code> checks a build.</p>
+<h2 id="fees">Fees</h2><p>QIE bills <code>max(gasUsed, gasLimit / 2)</code>. Keep the gas limit within twice the gas used.</p>
+<h2 id="node-behaviour">Node behaviour</h2><table>
+<thead>
+<tr>
+<th>Behaviour</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>No <code>debug_traceCall</code>, <code>eth_simulateV1</code>, <code>eth_createAccessList</code> or WebSocket</td>
+<td>Shadowfork serves the first two; poll instead of subscribing</td>
+</tr>
+<tr>
+<td><code>tracerConfig</code> must be a JSON string</td>
+<td>An object returns <code>-32602</code></td>
+</tr>
+<tr>
+<td><code>withLog</code> and <code>diffMode</code> are silently ignored</td>
+<td>The reply has a different shape from the one requested</td>
+</tr>
+<tr>
+<td><code>prestateTracer</code> reports the sender before fees</td>
+<td>Balance high by gas limit times fee cap, nonce one low</td>
+</tr>
+<tr>
+<td><code>eth_getLogs</code> is capped at 10,000 blocks</td>
+<td>Page longer ranges</td>
+</tr>
+<tr>
+<td>The top frame&#39;s <code>gasUsed</code> is execution gas</td>
+<td>No intrinsic gas, before refunds</td>
+</tr>
+<tr>
+<td>Archive state at least 5 million blocks deep</td>
+<td>Historical <code>eth_call</code> and replays work</td>
+</tr>
+<tr>
+<td>Blocks are final when produced</td>
+<td>No reorg handling needed</td>
+</tr>
+</tbody></table>
+
+    <nav class="doc__pager" aria-label="Pages"><a href="verification.html"><span class="t-label muted">Previous</span>Verification</a><a class="next" href="cli.html"><span class="t-label muted">Next</span>CLI</a></nav>
+  </main>
+  <aside class="docs__toc" aria-label="On this page"><p class="t-label muted">On this page</p><ul><li><a href="#evm-ruleset-paris-and-push0">EVM ruleset: Paris and PUSH0</a></li><li><a href="#fees">Fees</a></li><li><a href="#node-behaviour">Node behaviour</a></li></ul></aside>
+</div>
+<footer class="docs__foot"><div class="wrap"><span>&copy; 2026 Shadowfork · MIT licence</span><a href="/">Shadowfork home</a></div></footer>
+<script type="module" src="/assets/system.js"></script>
+<script type="module" src="/assets/motion/motion.js"></script>
+</body>
+</html>

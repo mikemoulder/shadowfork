@@ -15,7 +15,7 @@
     "dev": "tsx watch src/server/main.ts",
     "start": "NODE_ENV=production tsx src/server/main.ts",
     "web:dev": "vite --config web/vite.config.ts",
-    "build": "tsc --noEmit && vite build --config web/vite.config.ts",
+    "build": "node scripts/build-docs.mjs && tsc --noEmit && vite build --config web/vite.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test src/core/*.test.ts src/engine/*.test.ts",
     "shadowfork": "tsx src/cli/main.ts",
@@ -23,7 +23,8 @@
     "contracts:deploy:mainnet": "npm --prefix contracts run deploy:mainnet",
     "e2e:local": "tsx scripts/e2e-local.ts",
     "keys": "tsx scripts/new-keys.ts",
-    "contracts:demo:mainnet": "npm --prefix contracts exec -- hardhat run scripts/demo-guard.cjs --network qieMainnet"
+    "contracts:demo:mainnet": "npm --prefix contracts exec -- hardhat run scripts/demo-guard.cjs --network qieMainnet",
+    "docs": "node scripts/build-docs.mjs"
   },
   "dependencies": {
     "@ethereumjs/block": "^10.1.3",
@@ -45,6 +46,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "marked": "^15.0.12",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "solc": "^0.8.20",

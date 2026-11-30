@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npx vite build --config web/vite.config.ts
+RUN node scripts/build-docs.mjs && npx vite build --config web/vite.config.ts
 
 FROM node:22-slim
 WORKDIR /app

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simulate and replay: Shadowfork docs</title>
+<meta name="description" content="Trace unsigned transactions and re-execute mined ones, with asset changes, gas advice and oracle reads.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#dfdedb">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/system.css">
+<link rel="stylesheet" href="/assets/motion/motion.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#doc">Skip to content</a>
+    <a class="nav__logo" href="/"><span class="mark" data-mark="stack" aria-hidden="true"></span>Shadowfork</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="/#product">Tracer</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#endpoint">Endpoint</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#regression">Regression</a></div>
+      <div class="nav__item"><a class="nav__link" href="/docs/" aria-current="page">Docs</a></div>
+    </nav>
+    <div class="nav__actions"><a class="btn btn--primary" href="/app/#/simulate">Try the simulator</a></div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+<div class="wrap docs">
+  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html" aria-current="page">Simulate and replay</a></li><li><a href="regression.html">Upgrade regression</a></li><li><a href="cli.html">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html">QIE rules</a></li><li><a href="architecture.html">Architecture</a></li></ul></nav>
+  <main class="doc" id="doc">
+    <p class="doc__summary">Trace unsigned transactions and re-execute mined ones, with asset changes, gas advice and oracle reads.</p>
+    <h1 id="simulate-and-replay">Simulate and replay</h1><h2 id="simulate">Simulate</h2><pre><code class="language-bash">npx shadowfork simulate --from 0x…beef --to 0x0087904d95bee9e5f24dc8852804b547981a9139 \
+  --data 0xd0e30db0 --value 5000000000000000000 --balance 1000000000000000000000
+</code></pre>
+<p>The web app&#39;s <a href="/app/#/simulate">simulator</a> runs the same call. The reply holds:</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Call tree</td>
+<td>Every frame with its type, target, decoded function (from the local ABI table, the QIE explorer&#39;s verified ABI or the public signature database), value, gas and logs</td>
+</tr>
+<tr>
+<td>Asset changes</td>
+<td>Native value moved by successful frames, ERC-20 <code>Transfer</code> logs, and WQIE-style <code>Deposit</code> and <code>Withdrawal</code></td>
+</tr>
+<tr>
+<td>State diff</td>
+<td>Each slot and balance before and after, from the engine&#39;s own pre-state record</td>
+</tr>
+<tr>
+<td>Gas profile</td>
+<td>Gas per contract and function selector, from opcode-level steps</td>
+</tr>
+<tr>
+<td>Gas advice</td>
+<td>What QIE will bill and the cheapest safe gas limit (see below)</td>
+</tr>
+<tr>
+<td>Oracle reads</td>
+<td>Every <code>latestRoundData()</code> read during execution, with the price&#39;s age at that block</td>
+</tr>
+</tbody></table>
+<h2 id="gas-advice">Gas advice</h2><p>QIE bills <code>max(gasUsed, gasLimit / 2)</code>. A limit anywhere between the gas used and twice the gas used is billed exactly the gas used, so Shadowfork suggests the gas used plus 25 percent. A swap that uses 102,937 gas is billed 250,000 at a 500,000 limit, and 102,937 at the suggested 128,672.</p>
+<h2 id="oracle-reads">Oracle reads</h2><p>A price feed read inside a transaction is listed with its age when the transaction ran. A read older than three hours (<code>SHADOWFORK_ORACLE_MAX_AGE</code>, in seconds) is marked stale. This shows when a contract accepts a price without checking <code>updatedAt</code>.</p>
+<h2 id="replay">Replay</h2><pre><code class="language-bash">npx shadowfork replay 0xee6ee0b21282d54ded2103a8878d5b6f49bb2ca27a51018b9973471154196ce0
+</code></pre>
+<p>Replay re-executes a mined transaction from its exact pre-state and ends with its agreement with the node: every call frame compared with <code>debug_traceTransaction</code>. By default the pre-state is seeded from the node&#39;s <code>prestateTracer</code>, corrected for QIE&#39;s sender quirk; <code>--independent</code> reads archive state and replays the earlier transactions of the block instead.</p>
+
+    <nav class="doc__pager" aria-label="Pages"><a href="rpc.html"><span class="t-label muted">Previous</span>JSON-RPC methods</a><a class="next" href="regression.html"><span class="t-label muted">Next</span>Upgrade regression</a></nav>
+  </main>
+  <aside class="docs__toc" aria-label="On this page"><p class="t-label muted">On this page</p><ul><li><a href="#simulate">Simulate</a></li><li><a href="#gas-advice">Gas advice</a></li><li><a href="#oracle-reads">Oracle reads</a></li><li><a href="#replay">Replay</a></li></ul></aside>
+</div>
+<footer class="docs__foot"><div class="wrap"><span>&copy; 2026 Shadowfork · MIT licence</span><a href="/">Shadowfork home</a></div></footer>
+<script type="module" src="/assets/system.js"></script>
+<script type="module" src="/assets/motion/motion.js"></script>
+</body>
+</html>

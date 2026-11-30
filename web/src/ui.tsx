@@ -166,7 +166,7 @@ export function SearchBar({ placeholder, initial = "", onSubmit, pattern, button
         autoComplete="off"
         className="mono h-11 min-w-0 flex-1 rounded-lg border border-line bg-ink px-3 text-sm outline-none placeholder:text-faint focus:border-signal/60"
       />
-      <button className="h-11 rounded-lg bg-signal px-5 text-sm font-semibold text-ink hover:brightness-110">{button}</button>
+      <button className="h-11 rounded-lg bg-signal px-5 text-sm font-medium text-white hover:brightness-110">{button}</button>
     </form>
   );
 }

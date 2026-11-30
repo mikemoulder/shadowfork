@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Upgrade regression: Shadowfork docs</title>
+<meta name="description" content="Replay a deployed contract's real QIE history against your new bytecode and see what changes.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#dfdedb">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/system.css">
+<link rel="stylesheet" href="/assets/motion/motion.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#doc">Skip to content</a>
+    <a class="nav__logo" href="/"><span class="mark" data-mark="stack" aria-hidden="true"></span>Shadowfork</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="/#product">Tracer</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#endpoint">Endpoint</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#regression">Regression</a></div>
+      <div class="nav__item"><a class="nav__link" href="/docs/" aria-current="page">Docs</a></div>
+    </nav>
+    <div class="nav__actions"><a class="btn btn--primary" href="/app/#/simulate">Try the simulator</a></div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+<div class="wrap docs">
+  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html">Simulate and replay</a></li><li><a href="regression.html" aria-current="page">Upgrade regression</a></li><li><a href="cli.html">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html">QIE rules</a></li><li><a href="architecture.html">Architecture</a></li></ul></nav>
+  <main class="doc" id="doc">
+    <p class="doc__summary">Replay a deployed contract's real QIE history against your new bytecode and see what changes.</p>
+    <h1 id="upgrade-regression">Upgrade regression</h1><pre><code class="language-bash">npx shadowfork regress 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5 artifacts/QUSDC.json --limit 25 --fail
+</code></pre>
+<h2 id="how-it-works">How it works</h2><ol>
+<li>History: the contract&#39;s recent transactions from the QIE explorer&#39;s <code>txlist</code>, plus every transaction that emitted one of its logs (internal calls, such as a router pulling tokens).</li>
+<li>For each transaction, the pre-state is loaded once.</li>
+<li>The transaction runs twice from that identical state: with the deployed code, and with the candidate&#39;s runtime bytecode installed at the same address. For an EIP-1967 proxy, the candidate replaces the implementation.</li>
+<li>The baseline run is compared with what happened on chain (status and logs). A baseline that does not match is excluded, so simulator error never becomes a verdict.</li>
+<li>The two runs are compared: status, return data, every event, every storage write and balance change. Fee flows to the sender and the block&#39;s coinbase are excluded.</li>
+</ol>
+<h2 id="verdicts">Verdicts</h2><table>
+<thead>
+<tr>
+<th>Verdict</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>identical</td>
+<td>Same behaviour and same gas</td>
+</tr>
+<tr>
+<td>gas only</td>
+<td>Same behaviour, different gas</td>
+</tr>
+<tr>
+<td>needs more gas</td>
+<td>Fails at its original gas limit, behaves the same with more. Wallets size limits from <code>eth_estimateGas</code> against the old code, and the 63/64 call-gas rule narrows the margin</td>
+</tr>
+<tr>
+<td>behaviour changed</td>
+<td>Return data, events or storage differ</td>
+</tr>
+<tr>
+<td>now reverts, now succeeds</td>
+<td>The status flipped</td>
+</tr>
+<tr>
+<td>skipped</td>
+<td>The baseline did not match the chain</td>
+</tr>
+</tbody></table>
+<p><code>--fail</code> exits with code 1 on any behaviour change, now reverts or now succeeds.</p>
+<h2 id="example-qusdc">Example: QUSDC</h2><p>QUSDC&#39;s verified source, recompiled with its verified settings (solc 0.8.20, Berlin, optimizer off), matches the deployed bytecode apart from metadata.</p>
+<table>
+<thead>
+<tr>
+<th>Candidate</th>
+<th>Result on recent history</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The recompiled source</td>
+<td>every transaction identical</td>
+</tr>
+<tr>
+<td><code>version()</code> and <code>mintBatch()</code> added</td>
+<td>no behaviour change; some transactions need more gas than their original limit</td>
+</tr>
+<tr>
+<td><code>transferFrom</code> spending the allowance of <code>to</code> instead of the caller</td>
+<td>QIEDEX router swaps now revert with <code>TransferHelper::transferFrom: transferFrom failed</code>; calls where the spender is the recipient are unaffected</td>
+</tr>
+</tbody></table>
+<p>The three candidates are in <code>fixtures/qusdc/</code>.</p>
+
+    <nav class="doc__pager" aria-label="Pages"><a href="simulate.html"><span class="t-label muted">Previous</span>Simulate and replay</a><a class="next" href="verification.html"><span class="t-label muted">Next</span>Verification</a></nav>
+  </main>
+  <aside class="docs__toc" aria-label="On this page"><p class="t-label muted">On this page</p><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#verdicts">Verdicts</a></li><li><a href="#example-qusdc">Example: QUSDC</a></li></ul></aside>
+</div>
+<footer class="docs__foot"><div class="wrap"><span>&copy; 2026 Shadowfork · MIT licence</span><a href="/">Shadowfork home</a></div></footer>
+<script type="module" src="/assets/system.js"></script>
+<script type="module" src="/assets/motion/motion.js"></script>
+</body>
+</html>

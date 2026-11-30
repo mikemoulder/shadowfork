@@ -78,6 +78,7 @@ QIE gas is cheap, so the absolute amounts are small today. The ratio is the poin
 ```bash
 npm install
 npx shadowfork rpc --port 8545                    # the endpoint (also served at /rpc by `npm start`)
+npm run build && npm start                        # info page at /, docs at /docs/, tools at /app/, endpoint at /rpc
 npx shadowfork simulate --from 0x… --to 0x… --data 0x… --value 100000000000000000000 --balance 1000000000000000000000
 npx shadowfork replay 0xee6ee0b21282d54ded2103a8878d5b6f49bb2ca27a51018b9973471154196ce0
 npx shadowfork regress <address> <artifact.json> --limit 50 --fail

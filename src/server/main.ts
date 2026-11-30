@@ -261,7 +261,10 @@ app.get("/api/stream", (req, reply) => {
 const dist = resolve("web/dist");
 if (existsSync(dist)) {
   await app.register(fastifyStatic, { root: dist });
-  app.setNotFoundHandler((req, reply) => (req.url.startsWith("/api/") ? reply.code(404).send({ error: "not found" }) : reply.sendFile("index.html")));
+  // /app/* is the tools app (hash-routed), /docs/* and / are static pages
+  app.setNotFoundHandler((req, reply) =>
+    req.url.startsWith("/api/") ? reply.code(404).send({ error: "not found" }) : req.url.startsWith("/app") ? reply.sendFile("app/index.html") : reply.code(404).sendFile("index.html"),
+  );
 }
 
 const port = Number(process.env.PORT || 8787);

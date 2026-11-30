@@ -103,7 +103,7 @@ export function Regress() {
           </label>
         </div>
         <p className="mono mt-2 text-xs text-faint">{runtime ? `${name}: ${((runtime.length - 2) / 2).toLocaleString("en-US")} bytes of runtime code` : "no candidate selected"}</p>
-        <button onClick={start} disabled={!runtime || job?.status === "running"} className="mt-4 h-11 rounded-lg bg-signal px-6 text-sm font-semibold text-ink hover:brightness-110 disabled:opacity-50">
+        <button onClick={start} disabled={!runtime || job?.status === "running"} className="mt-4 h-11 rounded-lg bg-signal px-6 text-sm font-medium text-white hover:brightness-110 disabled:opacity-50">
           {job?.status === "running" ? `Replaying… ${job.cases.length}/${limit}` : "Run regression"}
         </button>
       </Panel>

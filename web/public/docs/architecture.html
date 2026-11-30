@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Architecture: Shadowfork docs</title>
+<meta name="description" content="How the engine, the endpoint, the CLI and the web app fit together.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#dfdedb">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/system.css">
+<link rel="stylesheet" href="/assets/motion/motion.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#doc">Skip to content</a>
+    <a class="nav__logo" href="/"><span class="mark" data-mark="stack" aria-hidden="true"></span>Shadowfork</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="/#product">Tracer</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#endpoint">Endpoint</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#regression">Regression</a></div>
+      <div class="nav__item"><a class="nav__link" href="/docs/" aria-current="page">Docs</a></div>
+    </nav>
+    <div class="nav__actions"><a class="btn btn--primary" href="/app/#/simulate">Try the simulator</a></div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+<div class="wrap docs">
+  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html">Simulate and replay</a></li><li><a href="regression.html">Upgrade regression</a></li><li><a href="cli.html">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html">QIE rules</a></li><li><a href="architecture.html" aria-current="page">Architecture</a></li></ul></nav>
+  <main class="doc" id="doc">
+    <p class="doc__summary">How the engine, the endpoint, the CLI and the web app fit together.</p>
+    <h1 id="architecture">Architecture</h1><pre><code class="language-text">Foundry, Hardhat, viem, wallet ──&gt; src/proxy  (JSON-RPC endpoint)
+hardhat-shadowfork, web app    ──&gt;     │ local methods          │ other methods
+npx shadowfork                 ──&gt; src/engine                   │
+                                       │                        │
+                                   src/core/rpc.ts (failover, batching, record and replay)
+                                       │
+                                   QIE mainnet archive RPC
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>src/engine/state.ts</code></td>
+<td>Lazy fork: QIE state at block N fetched on first read (balance, nonce and code in one batch, storage per slot), with a journaled overlay for checkpoints and reverts, and a per-transaction record of first reads for prestate and diffs</td>
+</tr>
+<tr>
+<td><code>src/engine/tracer.ts</code></td>
+<td>geth-format callTracer and prestateTracer from EVM step and message events, plus a gas profile</td>
+</tr>
+<tr>
+<td><code>src/engine/engine.ts</code></td>
+<td>QIE&#39;s ruleset, block headers, state overrides, unsigned transactions, the fee floor, replay and <code>debug_traceCall</code></td>
+</tr>
+<tr>
+<td><code>src/engine/simulate.ts</code></td>
+<td><code>eth_simulateV1</code>, asset changes, gas advice, oracle reads</td>
+</tr>
+<tr>
+<td><code>src/engine/regress.ts</code>, <code>verify.ts</code></td>
+<td>Upgrade regression and differential verification</td>
+</tr>
+<tr>
+<td><code>src/proxy/server.ts</code></td>
+<td>The endpoint</td>
+</tr>
+<tr>
+<td><code>src/server/</code></td>
+<td>Web API, the <code>/rpc</code> mount, the monitor and SQLite</td>
+</tr>
+<tr>
+<td><code>web/</code></td>
+<td>The info page and docs (static) and the tools app (<code>/app/</code>)</td>
+</tr>
+</tbody></table>
+<p>The EVM itself is EthereumJS (MPL-2.0). The state layer, the tracer, the QIE rules and the comparison logic are this project&#39;s.</p>
+
+    <nav class="doc__pager" aria-label="Pages"><a href="hardhat.html"><span class="t-label muted">Previous</span>Hardhat and CI</a></nav>
+  </main>
+  <aside class="docs__toc" aria-label="On this page"></aside>
+</div>
+<footer class="docs__foot"><div class="wrap"><span>&copy; 2026 Shadowfork · MIT licence</span><a href="/">Shadowfork home</a></div></footer>
+<script type="module" src="/assets/system.js"></script>
+<script type="module" src="/assets/motion/motion.js"></script>
+</body>
+</html>

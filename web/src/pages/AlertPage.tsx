@@ -39,7 +39,7 @@ export function AlertPage({ id }: { id: string }) {
       <div className="grid gap-6 lg:grid-cols-3">
         <Panel className="lg:col-span-2" title="Evidence" right="every item is checkable on-chain">
           <div className="space-y-2 text-sm">{x.evidence.map((e, i) => <EvidenceItem key={i} e={e} />)}</div>
-          {x.txHash && <a href={`#/tx/${x.txHash}`} className="mt-4 inline-block rounded-lg bg-signal px-4 py-2 text-sm font-semibold text-ink hover:brightness-110">Inspect the transaction →</a>}
+          {x.txHash && <a href={`#/tx/${x.txHash}`} className="mt-4 inline-block rounded-lg bg-signal px-4 py-2 text-sm font-medium text-white hover:brightness-110">Inspect the transaction →</a>}
         </Panel>
         <Panel title="Context">
           <dl className="space-y-3 text-sm">
