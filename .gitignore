@@ -56,3 +56,10 @@ web/public/.taste-skill/
 .wrangler/
 handoff.md
 shadowfork-demo.mp4
+
+# Local workflow notes and agent tooling: never published
+CLAUDE.md
+memory.md
+idea.md
+recon/
+.claude/
