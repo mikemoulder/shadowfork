@@ -45,7 +45,7 @@ npx hardhat shadowfork:preflight
 npx hardhat shadowfork:regress --contract QUSDCv2 --address 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5 --limit 20
 </code></pre>
 <p><code>shadowfork:preflight</code> compiles, then checks every contract against QIE&#39;s opcode rules and dry-runs each deployment without constructor arguments. <code>shadowfork:regress</code> builds the named contract and replays the deployed address&#39;s history against it. Both throw on failure, so the command exits non-zero. The repository&#39;s own <code>contracts/</code> project uses both.</p>
-<h2 id="github-action">GitHub Action</h2><pre><code class="language-yaml">- uses: your-org/shadowfork-qie@main   # this repository, published
+<h2 id="github-action">GitHub Action</h2><pre><code class="language-yaml">- uses: mikemoulder/shadowfork@main   # this repository, published
   with:
     artifacts: artifacts/contracts/Vault.sol/Vault.json
     scan: &quot;0xYourDeployedContract&quot;

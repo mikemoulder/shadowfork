@@ -26,7 +26,7 @@ npx hardhat shadowfork:regress --contract QUSDCv2 --address 0x3f43da82ec9a4f5285
 ## GitHub Action
 
 ```yaml
-- uses: your-org/shadowfork-qie@main   # this repository, published
+- uses: mikemoulder/shadowfork@main   # this repository, published
   with:
     artifacts: artifacts/contracts/Vault.sol/Vault.json
     scan: "0xYourDeployedContract"
