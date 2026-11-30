@@ -140,10 +140,10 @@ Both run in this repo's own `contracts/` project.
 
 These are built on the same core:
 
-- **Monitor** (`/#/monitor`): paged indexer over watched contracts (QUSDC, WQIE, QIEDEX pair, QIE Oracle feeds), YAML policies with canonical hashes, alerts over SSE, oracle freshness judged against each feed's observed heartbeat. On 2026-11-29 it found QIE/USD 34h stale and XAUt/USD 2.1 days stale.
+- **Monitor** (`/app/#/monitor`): paged indexer over watched contracts (QUSDC, WQIE, QIEDEX pair, QIE Oracle feeds), YAML policies with canonical hashes, alerts over SSE, oracle freshness judged against each feed's observed heartbeat. On 2026-11-29 it found QIE/USD 34h stale and XAUt/USD 2.1 days stale.
 - **Contract scan**: proxy and admin detection, privileged selectors, and AccessControl role holders found by binary-searching the deployment block in archive state, then checking `hasRole()`. It found that QUSDC's `DEFAULT_ADMIN_ROLE` is held by a single EOA.
 - **Deploy preflight**: opcode check against QIE's rules plus an `eth_call` deploy dry-run.
-- **On-chain response** (`contracts/`): `PolicyRegistry` anchors policy hashes. `TreasuryGuard` and `GuardedVault` enforce per-tx and daily limits; the off-chain guardian key can only pause. `npm run e2e:local` proves the loop.
+- **On-chain response, optional** (`contracts/`): `PolicyRegistry` anchors policy hashes. `TreasuryGuard` and `GuardedVault` enforce per-tx and daily limits; the off-chain guardian key can only pause. `npm run e2e:local` proves the loop.
 
 ## Architecture
 
@@ -177,8 +177,8 @@ flowchart LR
 ## What is real, what is not yet
 
 - **Real:** every number above comes from QIE mainnet. The engine, the endpoint, regression, the CLI, the Hardhat plugin and the web app all run against live chain state.
-- **Pending a funded key:** mainnet deployment of `PolicyRegistry`, `TreasuryGuard` and `GuardedVault`. Run `npm run keys`, fund the printed deployer, then `npm run contracts:deploy:mainnet`.
-- **Not built:** source-level static analysis, fuzzing, an AI copilot, a Python SDK.
+- **No contract of our own on mainnet, by design:** Shadowfork is off-chain developer tooling. It works on contracts already deployed to QIE mainnet; QUSDC, the QIEDEX router and pairs, and the QIE Oracle feeds are the demo targets. The on-chain response contracts in `contracts/` are optional, tested (15 Hardhat tests and `npm run e2e:local`), and deploy with `npm run contracts:deploy:mainnet` for teams that want policy anchoring and pause-only enforcement on their own contracts.
+- **Not built:** source-level static analysis, an AI copilot, a Python SDK.
 - **Limits:** see [docs/engine.md](docs/engine.md#limits).
 
 ## Repository

@@ -70,7 +70,7 @@ export function Policies() {
           </div>
           <div className="border-t border-line px-4 py-2.5 text-xs">
             {!x.anchor ? (
-              <span className="text-faint">Not anchored: PolicyRegistry is not deployed on this network yet. <span className="mono">npm run contracts:deploy:mainnet</span> publishes this hash.</span>
+              <span className="text-faint">Not anchored on-chain. Anchoring is optional: deploy your own PolicyRegistry with <span className="mono">npm run contracts:deploy:mainnet</span> to publish this hash.</span>
             ) : x.anchor.error ? (
               <span className="text-med">Registry read failed: {x.anchor.error}</span>
             ) : !x.anchor.onchainVersion ? (
