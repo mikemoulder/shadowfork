@@ -221,6 +221,16 @@ async function main() {
   shadowfork gas-audit [--blocks 2000]         what QIE's half-the-limit fee floor costs senders
   shadowfork verify [--count 30]               differential check of the engine against the QIE node
 
+  Before you sign, and before you upgrade:
+  shadowfork preview --from A --to B --data 0x.. [--value wei]
+                                             what you send, receive and approve, contracts, fee, warnings
+  shadowfork sandwich --from A --to ROUTER --data 0x.. --value wei
+                                             front-run/back-run exposure of a QIEDEX swap
+  shadowfork layout <address|old.json> <new.json>
+                                             storage layout check (recompiles the verified source)
+  shadowfork fuzz <token> [candidate.json] [--sequences 8] [--steps 12] [--seed n]
+                                             ERC-20 invariant fuzzing on a fork of mainnet
+
   Analysis:
   shadowfork tx <hash>                         explain a mined transaction
   shadowfork scan <address> [--fail-on high]   risk-scan a deployed contract (CI gate)

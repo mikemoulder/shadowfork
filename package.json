@@ -1,9 +1,27 @@
 {
-  "name": "shadowfork-qie",
+  "name": "shadowfork",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "Security, monitoring and transaction evidence for contracts on QIE mainnet",
+  "description": "debug_traceCall, eth_simulateV1, transaction preview and upgrade regression for QIE, from a local EVM checked against the QIE node",
+  "keywords": [
+    "qie",
+    "evm",
+    "debug_traceCall",
+    "eth_simulateV1",
+    "json-rpc",
+    "simulation",
+    "tracing",
+    "regression",
+    "hardhat"
+  ],
+  "homepage": "https://shadowfork.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mikemoulder/shadowfork.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mikemoulder/shadowfork/issues"
+  },
   "license": "MIT",
   "engines": {
     "node": ">=22.13"
@@ -11,6 +29,16 @@
   "bin": {
     "shadowfork": "./bin/shadowfork.mjs"
   },
+  "files": [
+    "bin/",
+    "src/",
+    "!src/**/*.test.ts",
+    "policies/",
+    "fixtures/qusdc/",
+    "fixtures/regress-hashes.json",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "dev": "tsx watch src/server/main.ts",
     "start": "NODE_ENV=production tsx src/server/main.ts",
@@ -36,6 +64,7 @@
     "@ethereumjs/vm": "^10.1.3",
     "@fastify/static": "^11.0.0",
     "fastify": "^5.12.8",
+    "solc": "^0.8.20",
     "tsx": "^4.23.15",
     "viem": "^2.58.8",
     "yaml": "^2.9.1"
@@ -49,7 +78,6 @@
     "marked": "^15.0.12",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "solc": "^0.8.20",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"

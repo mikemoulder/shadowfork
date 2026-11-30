@@ -4,5 +4,29 @@
   "description": "Hardhat tasks for QIE: deploy preflight against QIE's real EVM rules and upgrade regression against real mainnet history, via a Shadowfork RPC endpoint.",
   "main": "index.js",
   "license": "MIT",
-  "peerDependencies": { "hardhat": "^2.22.0" }
+  "peerDependencies": {
+    "hardhat": "^2.22.0"
+  },
+  "keywords": [
+    "hardhat",
+    "hardhat-plugin",
+    "qie",
+    "shadowfork",
+    "regression",
+    "preflight"
+  ],
+  "homepage": "https://shadowfork.pages.dev/docs/hardhat",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mikemoulder/shadowfork.git",
+    "directory": "packages/hardhat-shadowfork"
+  },
+  "bugs": {
+    "url": "https://github.com/mikemoulder/shadowfork/issues"
+  },
+  "files": [
+    "index.js",
+    "README.md",
+    "LICENSE"
+  ]
 }
