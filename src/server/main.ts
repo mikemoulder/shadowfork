@@ -11,6 +11,7 @@ import { rpc as sharedRpc, RpcError } from "../core/rpc.ts";
 import { scanContract } from "../core/scan.ts";
 import { buildFrame, explainTransaction } from "../core/trace.ts";
 import { Monitor } from "./monitor.ts";
+import { StatusTracker } from "./status.ts";
 import { createProxy } from "../proxy/server.ts";
 import { regress, type RegressionCase } from "../engine/regress.ts";
 import { diffTraces } from "../engine/verify.ts";
@@ -21,6 +22,7 @@ import { Store } from "./store.ts";
 const rpc = sharedRpc();
 const store = new Store();
 const monitor = new Monitor(rpc, store);
+const status = new StatusTracker(rpc);
 monitor.loadPolicyDir(resolve("policies"));
 
 // When our contracts are deployed, watch them and enforce the treasury policy on them.
@@ -245,6 +247,21 @@ app.post<{ Body: { address?: string; runtime?: string; limit?: number } }>("/api
 });
 app.get<{ Params: { id: string } }>("/api/regress/:id", async (req, reply) => jobs.get(req.params.id) ?? reply.code(404).send({ error: "no such job" }));
 
+app.get("/api/status", async () => ({
+  chain: rpc.config.chainId,
+  uptimeSec: Math.round((Date.now() - status.started) / 1000),
+  head: monitor.status.head,
+  endpoints: rpc.health,
+  rpc: proxy.stats,
+  verification: status.summary(),
+  evmRules: "paris + EIP-3855",
+  feeModel: "max(gasUsed, gasLimit / 2)",
+}));
+app.post("/api/status/verify", async (req, reply) => {
+  if (process.env.SHADOWFORK_ADMIN_TOKEN && req.headers.authorization !== `Bearer ${process.env.SHADOWFORK_ADMIN_TOKEN}`) return reply.code(401).send({ error: "admin token required" });
+  return (await status.runOnce()) ?? { running: true };
+});
+
 // Server-sent events: alerts, indexed events, status. One-way, survives proxies.
 app.get("/api/stream", (req, reply) => {
   reply.raw.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive", "x-accel-buffering": "no" });
@@ -270,6 +287,7 @@ if (existsSync(dist)) {
 const port = Number(process.env.PORT || 8787);
 await app.listen({ port, host: process.env.HOST || "0.0.0.0" });
 if (process.env.SHADOWFORK_INDEXER !== "0") monitor.start();
+status.start();
 app.log.info(`Shadowfork on :${port}, chain ${rpc.config.chainId}, ${store.watched().length} contracts watched, ${monitor.policies.length} policies`);
 
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { monitor.stop(); app.close().then(() => process.exit(0)); });

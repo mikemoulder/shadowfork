@@ -11,8 +11,13 @@ import { assetChanges, gasAdvice, oracleReads } from "../engine/simulate.ts";
 import { labelFor } from "../core/abi.ts";
 import type { CallFrameOut } from "../engine/tracer.ts";
 import { diffTraces, sampleTransactions, verifyTx } from "../engine/verify.ts";
+import { explainFailure } from "../engine/explain.ts";
+import { previewTransaction } from "../engine/preview.ts";
+import { sandwichExposure } from "../engine/sandwich.ts";
+import { compareLayouts, layoutFromArtifact, layoutFromExplorer } from "../engine/layout.ts";
+import { fuzzToken } from "../engine/fuzz.ts";
 
-export const ENGINE_COMMANDS = new Set(["rpc", "simulate", "replay", "regress", "gas-audit", "verify"]);
+export const ENGINE_COMMANDS = new Set(["rpc", "simulate", "replay", "regress", "gas-audit", "verify", "preview", "sandwich", "layout", "fuzz"]);
 
 const isTTY = process.stdout.isTTY && !process.env.NO_COLOR;
 const c = (n: number) => (s: string | number) => (isTTY ? `\x1b[${n}m${s}\x1b[0m` : String(s));
@@ -34,6 +39,12 @@ async function printReport(ctx: Ctx, r: { blockTimestamp: number; status: string
       const neg = a.delta.startsWith("-");
       console.log(`  ${a.account}  ${(neg ? red : green)((neg ? "" : "+") + (a.formatted ?? a.delta))} ${a.symbol ?? a.asset}`);
     }
+  }
+  if (r.status !== "success") {
+    const why = await explainFailure(r.callTrace);
+    console.log(bold("\nWhy it fails"));
+    console.log("  " + red(why.summary));
+    for (const c of why.caught) console.log(dim(`  caught inside: frame ${c.path} ${c.label ?? c.contract} ${c.reason ?? ""}`));
   }
   const reads = oracleReads(r.callTrace, r.blockTimestamp, labelFor);
   if (reads.length) {
@@ -106,6 +117,22 @@ export async function runEngineCommand(cmd: string, pos: string[], flags: Map<st
       return typeof a.deployedBytecode === "string" ? a.deployedBytecode : a.deployedBytecode.object;
     })();
     const limit = Number(f("limit") ?? 50);
+    if (!candidate.startsWith("0x")) {
+      const newL = layoutFromArtifact(JSON.parse(readFileSync(candidate, "utf8")));
+      if (newL) {
+        try {
+          const old = await layoutFromExplorer(address);
+          const lr = compareLayouts(old.layout, newL);
+          if (!ctx.json) {
+            console.log(bold("\nStorage layout") + dim(` (deployed verified source, solc ${old.compiler})`));
+            console.log(lr.compatible ? green("  compatible") : red(`  INCOMPATIBLE: ${lr.issues.filter((i) => i.severity === "critical").map((i) => i.detail).slice(0, 3).join("; ")}`));
+          }
+          if (!lr.compatible && flags.has("fail")) process.exitCode = 1;
+        } catch (e) {
+          if (!ctx.json) console.log(dim(`  storage layout not checked: ${(e as Error).message}`));
+        }
+      }
+    }
     if (!ctx.json) console.log(bold(`\nRegression: ${address}`) + dim(` vs candidate (${(runtime.length - 2) / 2} bytes), last ${limit} transactions that touched it`));
     const sym: Record<string, string> = { identical: green("same    "), "gas-only": cyan("gas     "), "exceeds-original-gas-limit": yellow("gaslimit"), "behaviour-changed": red("CHANGED "), "now-reverts": red("REVERTS "), "now-succeeds": red("SUCCEEDS"), "baseline-mismatch": dim("skipped "), error: dim("error   ") };
     const r = await regress(rpc, {
@@ -127,6 +154,64 @@ export async function runEngineCommand(cmd: string, pos: string[], flags: Map<st
     }
     const broken = r.counts["behaviour-changed"] + r.counts["now-reverts"] + r.counts["now-succeeds"];
     if (flags.has("fail") && broken) process.exitCode = 1;
+    return;
+  }
+
+  const callFromFlags = (): CallRequest => ({ from: f("from"), to: f("to"), data: f("data") ?? "0x", value: f("value"), gas: f("gas") });
+  const overridesFromFlags = (c: CallRequest) => (f("balance") && c.from ? { [c.from]: { balance: "0x" + BigInt(f("balance")!).toString(16) } } : undefined);
+
+  if (cmd === "preview") {
+    const call = callFromFlags();
+    if (!call.from || !call.to) throw new Error("usage: shadowfork preview --from 0x.. --to 0x.. --data 0x.. [--value wei] [--gas n] [--balance wei]");
+    const p = await previewTransaction(rpc, call, f("block") ? Number(f("block")) : undefined, overridesFromFlags(call));
+    if (ctx.json) return out(p);
+    console.log(bold("\nBefore you sign") + dim(` (simulated on block ${p.block})`));
+    console.log("  " + (p.status === "success" ? p.summary : red(p.summary)));
+    for (const x of p.sends) console.log(`  ${red("send")}     ${x.formatted ?? x.delta} ${x.symbol ?? x.asset}`);
+    for (const x of p.receives) console.log(`  ${green("receive")}  ${x.formatted ?? x.delta} ${x.symbol ?? x.asset}`);
+    for (const a of p.approvals) console.log(`  ${yellow("allow")}    ${a.spenderName ?? a.spender} to spend ${a.amount} ${a.symbol ?? a.token}`);
+    console.log(dim(`  contracts: ${p.contracts.map((c) => `${c.name ?? c.address}${c.verified ? "" : " (unverified)"}`).join(", ") || "none"}`));
+    console.log(dim(`  fee: ${p.fee.feeQie} QIE${p.fee.feeUsd !== null ? ` (about $${p.fee.feeUsd.toFixed(5)}${p.fee.priceStale ? ", QIE/USD price stale" : ""})` : ""}`));
+    for (const w of p.warnings) console.log(`  ${(w.level === "danger" ? red : w.level === "caution" ? yellow : dim)(w.level.toUpperCase().padEnd(7))} ${w.title}: ${dim(w.detail)}`);
+    if (p.warnings.some((w) => w.level === "danger")) process.exitCode = 1;
+    return;
+  }
+
+  if (cmd === "sandwich") {
+    const call = callFromFlags();
+    const r = await sandwichExposure(rpc, call, f("block") ? Number(f("block")) : undefined);
+    if (ctx.json) return out(r);
+    console.log(bold("\nSandwich exposure") + dim(" (front-run, your swap, back-run, on one fork per size)"));
+    console.log("  " + r.summary);
+    for (const c of r.cases) console.log(dim(`  front-run ${formatUnits(BigInt(c.frontrun))} QIE: ${c.victimSucceeds ? `you get ${r.tokenOut?.decimals !== undefined ? formatUnits(BigInt(c.victimOut), r.tokenOut.decimals) : c.victimOut}, attacker nets ${formatUnits(BigInt(c.attackerNet))} QIE` : "your swap reverts (protected)"}`));
+    return;
+  }
+
+  if (cmd === "layout") {
+    const [oldRef, newFile] = [pos[1], pos[2]];
+    if (!oldRef || !newFile) throw new Error("usage: shadowfork layout <deployed address | old-artifact.json> <new-artifact.json>");
+    const newL = layoutFromArtifact(JSON.parse(readFileSync(newFile, "utf8")));
+    if (!newL) throw new Error(`${newFile} has no storageLayout`);
+    const old = oldRef.startsWith("0x") ? await layoutFromExplorer(oldRef) : { name: oldRef, layout: layoutFromArtifact(JSON.parse(readFileSync(oldRef, "utf8")))!, compiler: "artifact" };
+    const r = compareLayouts(old.layout, newL);
+    if (ctx.json) return out({ ...r, old: { name: old.name, compiler: old.compiler } });
+    console.log(bold(`\nStorage layout: ${old.name}`) + dim(` (old from ${oldRef.startsWith("0x") ? `verified source, solc ${old.compiler}` : "artifact"})`));
+    console.log(r.compatible ? green(`  compatible: ${r.oldVars} variables keep their slots`) : red(bold("  INCOMPATIBLE")));
+    for (const i of r.issues) console.log(`  ${(i.severity === "critical" ? red : i.severity === "warning" ? yellow : dim)(i.kind.padEnd(9))} ${i.detail}`);
+    if (!r.compatible) process.exitCode = 1;
+    return;
+  }
+
+  if (cmd === "fuzz") {
+    const token = pos[1];
+    if (!token) throw new Error("usage: shadowfork fuzz <token address> [candidate-artifact.json] [--sequences 8] [--steps 12] [--seed n]");
+    const runtime = pos[2] ? (JSON.parse(readFileSync(pos[2], "utf8")).deployedBytecode as string) : undefined;
+    const r = await fuzzToken(rpc, token, { candidateRuntime: runtime, sequences: Number(f("sequences") ?? 8), steps: Number(f("steps") ?? 12), seed: f("seed") ? Number(f("seed")) : undefined });
+    if (ctx.json) return out(r);
+    console.log(bold(`\nInvariant fuzzing: ${r.symbol ?? token}`) + dim(` (${r.codeUnderTest} code, ${r.sequences} sequences, ${r.stepsRun} steps, seed ${r.seed}, ${r.ms} ms)`));
+    for (const [k, v] of Object.entries(r.invariants)) console.log(`  ${v === "held" ? green("held  ") : red("BROKEN")} ${k}`);
+    for (const v of r.violations.slice(0, 6)) console.log(red(`  sequence ${v.sequence} step ${v.step}: ${v.op}: ${v.detail}`));
+    if (r.violations.length) process.exitCode = 1;
     return;
   }
 

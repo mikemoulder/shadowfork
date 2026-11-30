@@ -18,6 +18,11 @@ import { replayTransaction, traceCall, type CallRequest, type StateOverride, typ
 import { assetChanges, gasAdvice, oracleReads, simulateV1 } from "../engine/simulate.ts";
 import { labelFor } from "../core/abi.ts";
 import { regress } from "../engine/regress.ts";
+import { explainFailure } from "../engine/explain.ts";
+import { previewTransaction } from "../engine/preview.ts";
+import { sandwichExposure } from "../engine/sandwich.ts";
+import { compareLayouts, layoutFromArtifact, layoutFromExplorer } from "../engine/layout.ts";
+import { fuzzToken } from "../engine/fuzz.ts";
 import { checkBytecode, simulateDeploy } from "../core/compat.ts";
 
 type Req = { jsonrpc: "2.0"; id: number | string | null; method: string; params?: unknown[] };
@@ -96,6 +101,7 @@ export function createProxy(rpc = new QieRpc(chainConfig(), "live")) {
         gas: gasAdvice(r.gasUsed, Number((call as CallRequest).gas ?? r.gasLimit)),
         assetChanges: await assetChanges(rpc, r.callTrace, r.logs),
         oracleReads: oracleReads(r.callTrace, r.blockTimestamp, labelFor),
+        failure: r.status === "success" ? undefined : await explainFailure(r.callTrace),
         trace: r.callTrace,
         stateDiff: r.diff,
         profile: r.profile,
@@ -106,7 +112,7 @@ export function createProxy(rpc = new QieRpc(chainConfig(), "live")) {
     async shadowfork_replay([hash, opts]) {
       const o = (opts ?? {}) as { profile?: boolean };
       const r = await replayTransaction(rpc, hash as string, { tracer: "shadowforkTracer", tracerConfig: { withLog: true } }, { profile: o.profile ?? true });
-      return { ...r, gas: gasAdvice(r.gasUsed, r.gasLimit), assetChanges: await assetChanges(rpc, r.callTrace, r.logs), oracleReads: oracleReads(r.callTrace, r.blockTimestamp, labelFor) };
+      return { ...r, gas: gasAdvice(r.gasUsed, r.gasLimit), assetChanges: await assetChanges(rpc, r.callTrace, r.logs), oracleReads: oracleReads(r.callTrace, r.blockTimestamp, labelFor), failure: await explainFailure(r.callTrace) };
     },
 
     /** Will this build run on QIE? Static opcode check + live deploy dry-run (no constructor args). */
@@ -123,6 +129,39 @@ export function createProxy(rpc = new QieRpc(chainConfig(), "live")) {
     async shadowfork_regress([address, runtime, opts]) {
       const o = (opts ?? {}) as { limit?: number };
       return regress(rpc, { address: address as string, candidateRuntime: runtime as string, limit: Math.min(o.limit ?? 25, 100) });
+    },
+
+    /** What a wallet should show before signing: sends, receives, allowances, contracts, fee, warnings. */
+    async shadowfork_preview([call, tag, opts]) {
+      const o = (opts ?? {}) as { stateOverrides?: Record<string, StateOverride> };
+      return previewTransaction(rpc, call as CallRequest, await blockNum(tag), o.stateOverrides);
+    },
+
+    /** Why a call fails: the failing frame, the decoded reason and a suggested fix. */
+    async shadowfork_explain([call, tag, opts]) {
+      const o = (opts ?? {}) as { stateOverrides?: Record<string, StateOverride> };
+      const r = await traceCall(rpc, call as CallRequest, await blockNum(tag), { tracer: "callTracer" }, o.stateOverrides);
+      return explainFailure(r.callTrace);
+    },
+
+    /** Sandwich exposure of a router swap, measured on forks. */
+    async shadowfork_sandwich([call, tag]) {
+      return sandwichExposure(rpc, call as CallRequest, await blockNum(tag));
+    },
+
+    /** Storage layout compatibility: old layout from a deployed address (verified source) or an artifact. */
+    async shadowfork_layout([oldRef, newArtifact]) {
+      const newLayout = layoutFromArtifact(newArtifact as Record<string, unknown>);
+      if (!newLayout) throw new RpcError("the new artifact has no storageLayout (compile with outputSelection storageLayout)", -32602);
+      const oldLayout = typeof oldRef === "string" ? (await layoutFromExplorer(oldRef)).layout : layoutFromArtifact(oldRef as Record<string, unknown>);
+      if (!oldLayout) throw new RpcError("the old artifact has no storageLayout", -32602);
+      return compareLayouts(oldLayout, newLayout);
+    },
+
+    /** ERC-20 invariant fuzzing on a fork, against deployed or candidate code. */
+    async shadowfork_fuzz([token, opts]) {
+      const o = (opts ?? {}) as { candidateRuntime?: string; sequences?: number; steps?: number; seed?: number };
+      return fuzzToken(rpc, token as string, { ...o, sequences: Math.min(o.sequences ?? 6, 20), steps: Math.min(o.steps ?? 12, 40) });
     },
 
     async shadowfork_capabilities() {
