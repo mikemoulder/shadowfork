@@ -4,7 +4,7 @@
 
 Track: **Developer Infrastructure & Tooling** · Chain: **QIE mainnet (1990)** · No API keys, no token.
 
-**Live:** https://acquisition-boot-experimental-necessary.trycloudflare.com · JSON-RPC endpoint at [`https://acquisition-boot-experimental-necessary.trycloudflare.com/rpc`](https://acquisition-boot-experimental-necessary.trycloudflare.com/rpc) · tools at [`/app/`](https://acquisition-boot-experimental-necessary.trycloudflare.com/app/) · docs at [`/docs/`](https://acquisition-boot-experimental-necessary.trycloudflare.com/docs/) · [endpoint status](https://acquisition-boot-experimental-necessary.trycloudflare.com/app/#/status)
+**Live:** [https://shadowfork.pages.dev](https://shadowfork.pages.dev) · JSON-RPC endpoint at [`https://shadowfork.pages.dev/rpc`](https://shadowfork.pages.dev/rpc) · tools at [`/app/`](https://shadowfork.pages.dev/app/) · docs at [`/docs/`](https://shadowfork.pages.dev/docs/) · [endpoint status](https://shadowfork.pages.dev/app/#/status)
 
 ```text
 $ curl $QIE_RPC -d '{"method":"debug_traceCall", ...}'
