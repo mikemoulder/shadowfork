@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../api";
+import { api, rpc } from "../api";
 import { ErrorBox, Panel, Stat, TxLink } from "../ui";
 
 interface Case {
@@ -34,11 +34,16 @@ const SAMPLES = [
   { file: "/samples/QUSDC.v1.json", label: "QUSDC v1 (recompiled deployed source)" },
   { file: "/samples/QUSDC.v2-safe.json", label: "QUSDC v2: additive functions" },
   { file: "/samples/QUSDC.v2-bug.json", label: "QUSDC v2: refactored transferFrom" },
+  { file: "/samples/QUSDC.v2-reorder.json", label: "QUSDC v2: reordered inheritance" },
 ];
 
 export function Regress() {
   const [address, setAddress] = useState("0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5");
   const [runtime, setRuntime] = useState("");
+  const [artifact, setArtifact] = useState<Record<string, unknown> | null>(null);
+  const [layout, setLayout] = useState<{ compatible: boolean; issues: { kind: string; severity: string; detail: string }[] } | null>(null);
+  const [fuzz, setFuzz] = useState<{ invariants: Record<string, string>; violations: { invariant: string; sequence: number; step: number; op: string; detail: string }[]; stepsRun: number; seed: number; ms: number } | null>(null);
+  const [checking, setChecking] = useState("");
   const [name, setName] = useState("");
   const [limit, setLimit] = useState(25);
   const [job, setJob] = useState<Job | null>(null);
@@ -50,12 +55,26 @@ export function Regress() {
   async function load(file: string, label: string) {
     const a = await (await fetch(file)).json();
     setRuntime(a.deployedBytecode);
+    setArtifact(a);
     setName(label);
+    setLayout(null);
+    setFuzz(null);
   }
   async function fromFile(f: File) {
     const a = JSON.parse(await f.text());
     setRuntime(typeof a.deployedBytecode === "string" ? a.deployedBytecode : a.deployedBytecode?.object);
+    setArtifact(a);
     setName(f.name);
+    setLayout(null);
+    setFuzz(null);
+  }
+  async function checkLayout() {
+    setChecking("layout"); setErr(undefined);
+    try { setLayout(await rpc("shadowfork_layout", [address, artifact])); } catch (e) { setErr((e as Error).message); } finally { setChecking(""); }
+  }
+  async function runFuzz() {
+    setChecking("fuzz"); setErr(undefined);
+    try { setFuzz(await rpc("shadowfork_fuzz", [address, { candidateRuntime: runtime, sequences: 6, steps: 12, seed: 42 }])); } catch (e) { setErr((e as Error).message); } finally { setChecking(""); }
   }
   async function start() {
     setErr(undefined);
@@ -106,8 +125,22 @@ export function Regress() {
         <button onClick={start} disabled={!runtime || job?.status === "running"} className="mt-4 h-11 rounded-lg bg-signal px-6 text-sm font-medium text-white hover:brightness-110 disabled:opacity-50">
           {job?.status === "running" ? `Replaying… ${job.cases.length}/${limit}` : "Run regression"}
         </button>
+        <button onClick={checkLayout} disabled={!artifact || !!checking} className="ml-2 mt-4 h-11 rounded-lg border border-line px-5 text-sm font-medium hover:border-signal/50 disabled:opacity-50">{checking === "layout" ? "Recompiling the deployed source…" : "Check storage layout"}</button>
+        <button onClick={runFuzz} disabled={!runtime || !!checking} className="ml-2 mt-4 h-11 rounded-lg border border-line px-5 text-sm font-medium hover:border-signal/50 disabled:opacity-50">{checking === "fuzz" ? "Fuzzing on a fork…" : "Fuzz ERC-20 invariants"}</button>
       </Panel>
       {err && <ErrorBox error={err} />}
+      {layout && (
+        <Panel className="enter" title="Storage layout" right="deployed verified source, recompiled, against this build">
+          <p className={layout.compatible ? "text-ok" : "font-medium text-crit"}>{layout.compatible ? "Compatible: every existing variable keeps its slot." : "Incompatible: the upgrade would read existing data from the wrong slots."}</p>
+          <ul className="mt-3 space-y-1 text-[13px]">{layout.issues.map((i, n) => <li key={n}><span className={`mr-2 text-[11px] uppercase ${i.severity === "critical" ? "text-crit" : "text-muted"}`}>{i.kind}</span>{i.detail}</li>)}</ul>
+        </Panel>
+      )}
+      {fuzz && (
+        <Panel className="enter" title="ERC-20 invariants on a fork" right={`${fuzz.stepsRun} steps · seed ${fuzz.seed} · ${(fuzz.ms / 1000).toFixed(1)} s`}>
+          <div className="flex flex-wrap gap-2">{Object.entries(fuzz.invariants).map(([k, v]) => <span key={k} className={`rounded px-2 py-1 text-xs font-medium ${v === "held" ? "bg-ok/15 text-ok" : "bg-crit/15 text-crit"}`}>{k} {v}</span>)}</div>
+          <ul className="mt-3 space-y-1 text-[13px]">{fuzz.violations.slice(0, 5).map((v, n) => <li key={n}><span className="mono text-crit">{v.invariant}</span> sequence {v.sequence}{v.step >= 0 ? `, step ${v.step}` : ""}: <span className="mono">{v.op}</span>: {v.detail}</li>)}</ul>
+        </Panel>
+      )}
       {job?.error && <ErrorBox error={job.error} />}
       {job && (
         <div className="enter space-y-6">

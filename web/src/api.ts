@@ -95,3 +95,12 @@ export function units(v: string | bigint, decimals = 18, frac = 4) {
 export const EXPLORER = "https://mainnet.qie.digital";
 export const txUrl = (h: string) => `${EXPLORER}/tx/${h}`;
 export const addrUrl = (a: string) => `${EXPLORER}/address/${a}`;
+
+/** JSON-RPC to the Shadowfork endpoint served by this same server. */
+let rpcId = 0;
+export async function rpc<T>(method: string, params: unknown[]): Promise<T> {
+  const res = await fetch("/rpc", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++rpcId, method, params }) });
+  const body = (await res.json()) as { result?: T; error?: { message: string } };
+  if (body.error) throw new ApiError(body.error.message, res.status, body.error);
+  return body.result as T;
+}

@@ -16,7 +16,21 @@ interface SimResult {
   profile?: { bySelector: Record<string, number> };
   fork: { accountFetches: number; storageFetches: number; rpcMs: number; execMs: number };
   oracleReads?: OracleRead[];
+  failure?: Failure;
 }
+export interface Failure { summary: string; reason?: string; hint?: string; kind?: string; origin?: { path: string; contract: string; label?: string; function?: string; failOp?: string }; bubbledThrough?: { path: string; contract: string; label?: string; function?: string }[]; caught?: { path: string; label?: string; contract: string; reason?: string }[] }
+
+export function FailurePanel({ f }: { f?: Failure }) {
+  if (!f || !f.origin) return null;
+  return (
+    <Panel title="Why it fails" right="the failing frame, decoded">
+      <p className="text-[15px] font-medium text-crit">{f.reason ?? f.kind}</p>
+      <p className="mt-1 text-sm">In <span className="mono">{f.origin.label ?? short(f.origin.contract)}.{f.origin.function ?? "fallback"}</span> (frame {f.origin.path}{f.origin.failOp ? `, at ${f.origin.failOp}` : ""}){f.bubbledThrough && f.bubbledThrough.length > 0 && f.origin.path !== "0" ? <>, passed up through <span className="mono">{f.bubbledThrough.map((b) => `${b.label ?? short(b.contract)}.${b.function}`).join(" → ")}</span></> : null}.</p>
+      {f.hint && <p className="mt-3 rounded-lg border border-med/30 bg-med/5 p-3 text-sm">{f.hint}</p>}
+    </Panel>
+  );
+}
+
 
 export interface OracleRead {
   feed: string;
@@ -135,6 +149,7 @@ export function SimView({ r }: { r: SimResult }) {
         <div className="bg-panel p-4"><Stat label="Fork cost" value={`${r.fork.execMs} ms`} sub={`${r.fork.accountFetches} accounts, ${r.fork.storageFetches} slots fetched`} /></div>
       </div>
       {r.gas.wastedGas > 0 && <p className="rounded-lg border border-med/30 bg-med/5 p-3 text-sm text-med">{r.gas.note}</p>}
+      <FailurePanel f={r.failure} />
       <OracleReads reads={r.oracleReads} />
       <div className="grid gap-6 lg:grid-cols-5">
         <Panel className="lg:col-span-3" title="Call tree" right="local EVM">

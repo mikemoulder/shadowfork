@@ -30,7 +30,7 @@
   </div>
 </header>
 <div class="wrap docs">
-  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html">Simulate and replay</a></li><li><a href="regression.html">Upgrade regression</a></li><li><a href="cli.html" aria-current="page">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html">QIE rules</a></li><li><a href="architecture.html">Architecture</a></li></ul></nav>
+  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html">Simulate and replay</a></li><li><a href="preview.html">Preview and sandwich check</a></li><li><a href="regression.html">Upgrade regression</a></li><li><a href="cli.html" aria-current="page">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html">QIE rules</a></li><li><a href="architecture.html">Architecture</a></li></ul></nav>
   <main class="doc" id="doc">
     <p class="doc__summary">Every npx shadowfork command and its flags.</p>
     <h1 id="cli">CLI</h1><p>All commands take <code>--json</code> for machine output and <code>--network mainnet|testnet</code>.</p>
@@ -56,6 +56,22 @@
 <tr>
 <td><code>shadowfork regress &lt;address&gt; &lt;artifact.json or 0xRuntime&gt; [--limit 50] [--fail] [--out report.json]</code></td>
 <td>Upgrade regression</td>
+</tr>
+<tr>
+<td><code>shadowfork preview --from A --to B --data 0x.. [--value wei] [--balance wei]</code></td>
+<td>Wallet preview; exits 1 on a danger warning</td>
+</tr>
+<tr>
+<td><code>shadowfork sandwich --from A --to router --data 0x.. --value wei</code></td>
+<td>Sandwich exposure of a swap</td>
+</tr>
+<tr>
+<td><code>shadowfork layout &lt;address or old.json&gt; &lt;new.json&gt;</code></td>
+<td>Storage layout check; exits 1 when incompatible</td>
+</tr>
+<tr>
+<td><code>shadowfork fuzz &lt;token&gt; [candidate.json] [--sequences 8] [--steps 12] [--seed n]</code></td>
+<td>ERC-20 invariant fuzzing; exits 1 on a violation</td>
 </tr>
 <tr>
 <td><code>shadowfork gas-audit [--blocks 1500] [--max 120]</code></td>

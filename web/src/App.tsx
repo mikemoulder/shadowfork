@@ -5,6 +5,8 @@ import { Overview } from "./pages/Overview";
 import { Regress } from "./pages/Regress";
 import { Replay } from "./pages/Replay";
 import { Simulate } from "./pages/Simulate";
+import { Preview } from "./pages/Preview";
+import { Status } from "./pages/Status";
 import { Policies } from "./pages/Policies";
 import { Preflight } from "./pages/Preflight";
 import { Scanner } from "./pages/Scanner";
@@ -25,6 +27,7 @@ function useRoute() {
 
 const NAV = [
   { href: "#/simulate", key: "simulate", label: "Simulate" },
+  { href: "#/preview", key: "preview", label: "Preview" },
   { href: "#/regress", key: "regress", label: "Regression" },
   { href: "#/replay", key: "replay", label: "Replay" },
   { href: "#/monitor", key: "monitor", label: "Monitor" },
@@ -32,6 +35,7 @@ const NAV = [
   { href: "#/scan", key: "scan", label: "Scan" },
   { href: "#/preflight", key: "preflight", label: "Preflight" },
   { href: "#/policies", key: "policies", label: "Policies" },
+  { href: "#/status", key: "status", label: "Status" },
 ];
 
 export function App() {
@@ -74,6 +78,8 @@ export function App() {
       <main className="relative mx-auto max-w-7xl px-5 py-8">
         {(page === "" || page === "simulate") && <Simulate />}
         {page === "regress" && <Regress />}
+        {page === "preview" && <Preview />}
+        {page === "status" && <Status />}
         {page === "replay" && <Replay hash={route[1]} />}
         {page === "monitor" && <Overview health={health.data} runtime={rt ?? undefined} />}
         {page === "tx" && <TxInspector hash={route[1]} />}

@@ -1,7 +1,7 @@
 import { useApi, type Frame } from "../api";
 import { ErrorBox, Panel, SearchBar, Skeleton, Stat, TxLink } from "../ui";
 import { FrameView } from "./TxInspector";
-import { OracleReads, type OracleRead } from "./Simulate";
+import { FailurePanel, OracleReads, type Failure, type OracleRead } from "./Simulate";
 
 interface ReplayResult {
   status: string;
@@ -15,6 +15,7 @@ interface ReplayResult {
   assetChanges: { account: string; symbol?: string; formatted?: string; delta: string }[];
   gas: { wastedGas: number; recommendedLimit: number; note: string };
   oracleReads?: OracleRead[];
+  failure?: Failure;
 }
 
 const HASH = /^0x[0-9a-fA-F]{64}$/;
@@ -40,6 +41,7 @@ export function Replay({ hash }: { hash?: string }) {
             <div className="bg-panel p-4"><Stat label="Local execution" value={`${r.data.fork.execMs} ms`} sub={`block ${r.data.block.toLocaleString("en-US")}`} /></div>
           </div>
           {!!r.data.nodeAgreement?.length && <ErrorBox error={r.data.nodeAgreement.join("\n")} />}
+          {r.data.status !== "success" && <FailurePanel f={r.data.failure} />}
           <OracleReads reads={r.data.oracleReads} />
           <Panel title="Call tree" right={<TxLink h={hash!} internal={false} />}>{r.data.tree ? <FrameView f={r.data.tree} /> : null}</Panel>
         </div>

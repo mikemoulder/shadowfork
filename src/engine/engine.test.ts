@@ -76,3 +76,17 @@ describe("upgrade regression on recorded QUSDC history", () => {
     assert.equal(transfer.verdict, "identical");
   });
 });
+
+describe("storage layout check", () => {
+  const layout = (v: string) => JSON.parse(readFileSync(`fixtures/qusdc/QUSDC.${v}.json`, "utf8")).storageLayout;
+  it("an additive upgrade keeps every slot", async () => {
+    const { compareLayouts } = await import("./layout.ts");
+    assert.equal(compareLayouts(layout("v1"), layout("v2-safe")).compatible, true);
+  });
+  it("reordering the parents moves every variable", async () => {
+    const { compareLayouts } = await import("./layout.ts");
+    const r = compareLayouts(layout("v1"), layout("v2-reorder"));
+    assert.equal(r.compatible, false);
+    assert.ok(r.issues.some((i) => i.kind === "moved" && i.label === "_balances"));
+  });
+});

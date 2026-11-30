@@ -30,7 +30,7 @@
   </div>
 </header>
 <div class="wrap docs">
-  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html">Simulate and replay</a></li><li><a href="regression.html">Upgrade regression</a></li><li><a href="cli.html">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html">QIE rules</a></li><li><a href="architecture.html" aria-current="page">Architecture</a></li></ul></nav>
+  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html">Simulate and replay</a></li><li><a href="preview.html">Preview and sandwich check</a></li><li><a href="regression.html">Upgrade regression</a></li><li><a href="cli.html">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html">QIE rules</a></li><li><a href="architecture.html" aria-current="page">Architecture</a></li></ul></nav>
   <main class="doc" id="doc">
     <p class="doc__summary">How the engine, the endpoint, the CLI and the web app fit together.</p>
     <h1 id="architecture">Architecture</h1><pre><code class="language-text">Foundry, Hardhat, viem, wallet ──&gt; src/proxy  (JSON-RPC endpoint)
@@ -50,7 +50,7 @@ npx shadowfork                 ──&gt; src/engine                   │
 </thead>
 <tbody><tr>
 <td><code>src/engine/state.ts</code></td>
-<td>Lazy fork: QIE state at block N fetched on first read (balance, nonce and code in one batch, storage per slot), with a journaled overlay for checkpoints and reverts, and a per-transaction record of first reads for prestate and diffs</td>
+<td>Lazy fork, shared per block, with a learned batch prefetch: QIE state at block N fetched on first read (balance, nonce and code in one batch, storage per slot), with a journaled overlay for checkpoints and reverts, and a per-transaction record of first reads for prestate and diffs</td>
 </tr>
 <tr>
 <td><code>src/engine/tracer.ts</code></td>
@@ -65,8 +65,16 @@ npx shadowfork                 ──&gt; src/engine                   │
 <td><code>eth_simulateV1</code>, asset changes, gas advice, oracle reads</td>
 </tr>
 <tr>
-<td><code>src/engine/regress.ts</code>, <code>verify.ts</code></td>
-<td>Upgrade regression and differential verification</td>
+<td><code>src/engine/regress.ts</code>, <code>layout.ts</code>, <code>fuzz.ts</code></td>
+<td>Upgrade regression, storage layout check, invariant fuzzing</td>
+</tr>
+<tr>
+<td><code>src/engine/explain.ts</code>, <code>preview.ts</code>, <code>sandwich.ts</code></td>
+<td>Revert explanation, wallet preview, sandwich exposure</td>
+</tr>
+<tr>
+<td><code>src/engine/verify.ts</code>, <code>src/server/status.ts</code></td>
+<td>Differential verification, run hourly by the server</td>
 </tr>
 <tr>
 <td><code>src/proxy/server.ts</code></td>

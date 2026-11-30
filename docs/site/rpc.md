@@ -18,6 +18,11 @@ Every request goes to one endpoint: `POST /` on `npx shadowfork rpc`, or `POST /
 | `shadowfork_replay(hash)` | Re-execute a mined transaction locally, with the same report |
 | `shadowfork_regress(address, runtime, { limit })` | Upgrade regression; see [Upgrade regression](regression.html) |
 | `shadowfork_preflight({ bytecode, deployedBytecode, abi })` | Opcode check against QIE's rules plus a deploy dry-run |
+| `shadowfork_preview(tx, block, opts)` | What a wallet should show before signing; see [Preview](preview.html) |
+| `shadowfork_explain(tx, block, opts)` | Why a call fails, and the fix |
+| `shadowfork_sandwich(tx, block)` | Sandwich exposure of a router swap |
+| `shadowfork_layout(addressOrArtifact, artifact)` | Storage layout compatibility |
+| `shadowfork_fuzz(token, opts)` | ERC-20 invariant fuzzing on a fork |
 | `shadowfork_capabilities()` | Local methods, rules, fee model and request counts |
 
 ## Forwarded

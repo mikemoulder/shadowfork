@@ -30,7 +30,7 @@
   </div>
 </header>
 <div class="wrap docs">
-  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html">Simulate and replay</a></li><li><a href="regression.html" aria-current="page">Upgrade regression</a></li><li><a href="cli.html">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html">QIE rules</a></li><li><a href="architecture.html">Architecture</a></li></ul></nav>
+  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html">Simulate and replay</a></li><li><a href="preview.html">Preview and sandwich check</a></li><li><a href="regression.html" aria-current="page">Upgrade regression</a></li><li><a href="cli.html">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html">QIE rules</a></li><li><a href="architecture.html">Architecture</a></li></ul></nav>
   <main class="doc" id="doc">
     <p class="doc__summary">Replay a deployed contract's real QIE history against your new bytecode and see what changes.</p>
     <h1 id="upgrade-regression">Upgrade regression</h1><pre><code class="language-bash">npx shadowfork regress 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5 artifacts/QUSDC.json --limit 25 --fail
@@ -97,10 +97,70 @@
 </tr>
 </tbody></table>
 <p>The three candidates are in <code>fixtures/qusdc/</code>.</p>
+<h2 id="storage-layout-check">Storage layout check</h2><pre><code class="language-bash">npx shadowfork layout 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5 artifacts/QUSDCv2.json
+</code></pre>
+<p>The old layout comes from the deployed contract&#39;s verified source on the QIE explorer, recompiled with its exact compiler version and settings (or from an old artifact). The new one comes from the candidate&#39;s <code>storageLayout</code> output. Every existing variable must keep its slot, offset and type; new variables must come after the old ones.</p>
+<table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>Severity</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>moved, retyped, removed, inserted</td>
+<td>critical: existing data would be read from the wrong place</td>
+</tr>
+<tr>
+<td>renamed (same slot and type)</td>
+<td>warning</td>
+</tr>
+<tr>
+<td>appended</td>
+<td>fine</td>
+</tr>
+</tbody></table>
+<p>A QUSDC build that only swaps its parents&#39; order (<code>AccessControl, ERC20</code>) compiles, passes every unit test, and shifts every variable by one slot. <code>regress</code> runs this check first whenever the candidate artifact carries a storage layout.</p>
+<h2 id="invariant-fuzzing">Invariant fuzzing</h2><pre><code class="language-bash">npx shadowfork fuzz 0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5 artifacts/QUSDCv2.json --seed 42
+</code></pre>
+<p>Real holders of the token (from its recent <code>Transfer</code> logs) and two fresh accounts run random, seeded sequences of <code>transfer</code>, <code>approve</code> and <code>transferFrom</code> on a fork, against the deployed code or the candidate. After every step:</p>
+<table>
+<thead>
+<tr>
+<th>Invariant</th>
+<th>Holds when</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>supply</td>
+<td>totalSupply never changes</td>
+</tr>
+<tr>
+<td>conserved</td>
+<td>balances move by exactly the amount, and their sum is unchanged</td>
+</tr>
+<tr>
+<td>liveness</td>
+<td>a move within balance and allowance succeeds; one beyond either reverts</td>
+</tr>
+<tr>
+<td>allowance</td>
+<td>transferFrom spends exactly the amount from the spender&#39;s allowance</td>
+</tr>
+<tr>
+<td>events</td>
+<td>every move emits Transfer with the exact from, to and amount</td>
+</tr>
+<tr>
+<td>inherited</td>
+<td>the candidate reads the same supply and balances as the deployed code from the same state</td>
+</tr>
+</tbody></table>
+<p>The broken <code>transferFrom</code> candidate fails liveness; the reordered candidate fails inherited before a single transfer runs.</p>
 
-    <nav class="doc__pager" aria-label="Pages"><a href="simulate.html"><span class="t-label muted">Previous</span>Simulate and replay</a><a class="next" href="verification.html"><span class="t-label muted">Next</span>Verification</a></nav>
+    <nav class="doc__pager" aria-label="Pages"><a href="preview.html"><span class="t-label muted">Previous</span>Preview and sandwich check</a><a class="next" href="verification.html"><span class="t-label muted">Next</span>Verification</a></nav>
   </main>
-  <aside class="docs__toc" aria-label="On this page"><p class="t-label muted">On this page</p><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#verdicts">Verdicts</a></li><li><a href="#example-qusdc">Example: QUSDC</a></li></ul></aside>
+  <aside class="docs__toc" aria-label="On this page"><p class="t-label muted">On this page</p><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#verdicts">Verdicts</a></li><li><a href="#example-qusdc">Example: QUSDC</a></li><li><a href="#storage-layout-check">Storage layout check</a></li><li><a href="#invariant-fuzzing">Invariant fuzzing</a></li></ul></aside>
 </div>
 <footer class="docs__foot"><div class="wrap"><span>&copy; 2026 Shadowfork · MIT licence</span><a href="/">Shadowfork home</a></div></footer>
 <script type="module" src="/assets/system.js"></script>

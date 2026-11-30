@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="solid" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Preview and sandwich check: Shadowfork docs</title>
+<meta name="description" content="What a wallet should show before signing, and how much a bot can take from a swap.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#dfdedb">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/system.css">
+<link rel="stylesheet" href="/assets/motion/motion.css">
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#doc">Skip to content</a>
+    <a class="nav__logo" href="/"><span class="mark" data-mark="stack" aria-hidden="true"></span>Shadowfork</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="/#product">Tracer</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#endpoint">Endpoint</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#regression">Regression</a></div>
+      <div class="nav__item"><a class="nav__link" href="/docs/" aria-current="page">Docs</a></div>
+    </nav>
+    <div class="nav__actions"><a class="btn btn--primary" href="/app/#/simulate">Try the simulator</a></div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  </div>
+</header>
+<div class="wrap docs">
+  <nav class="docs__side" aria-label="Docs"><p class="t-label muted">Start</p><ul><li><a href="./">Quickstart</a></li><li><a href="rpc.html">JSON-RPC methods</a></li></ul><p class="t-label muted">Use</p><ul><li><a href="simulate.html">Simulate and replay</a></li><li><a href="preview.html" aria-current="page">Preview and sandwich check</a></li><li><a href="regression.html">Upgrade regression</a></li><li><a href="cli.html">CLI</a></li><li><a href="hardhat.html">Hardhat and CI</a></li></ul><p class="t-label muted">Reference</p><ul><li><a href="verification.html">Verification</a></li><li><a href="qie-rules.html">QIE rules</a></li><li><a href="architecture.html">Architecture</a></li></ul></nav>
+  <main class="doc" id="doc">
+    <p class="doc__summary">What a wallet should show before signing, and how much a bot can take from a swap.</p>
+    <h1 id="preview-and-sandwich-check">Preview and sandwich check</h1><h2 id="transaction-preview">Transaction preview</h2><pre><code class="language-bash">npx shadowfork preview --from 0x…beef --to 0x08cd2e72e156d8563b4351eb4065c262a9f553ef \
+  --value 100000000000000000000 --data 0x7ff36ab5… --balance 1000000000000000000000
+</code></pre>
+<p>Over JSON-RPC: <code>shadowfork_preview(tx, &quot;latest&quot;, { stateOverrides })</code>. The <a href="/app/#/preview">preview page</a> shows it as a wallet would.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>From</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>You send, you receive</td>
+<td>Native value and token movements of the signer&#39;s own account</td>
+</tr>
+<tr>
+<td>Allowances you grant</td>
+<td><code>Approval</code> and <code>ApprovalForAll</code> events where the signer is the owner, with unlimited ones flagged</td>
+</tr>
+<tr>
+<td>Contracts that run</td>
+<td>Every address with code in the call tree, named from the QIE explorer, unverified ones flagged</td>
+</tr>
+<tr>
+<td>Fee</td>
+<td>Gas billed under QIE&#39;s fee floor, in QIE and in USD from the QIE Oracle (with the price&#39;s age)</td>
+</tr>
+<tr>
+<td>Why it fails</td>
+<td>The <a href="#why-it-fails">revert explanation</a>, when the transaction would revert</td>
+</tr>
+</tbody></table>
+<p>Warnings, most serious first:</p>
+<table>
+<thead>
+<tr>
+<th>Warning</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>This transaction will fail</td>
+<td>The simulation reverts</td>
+</tr>
+<tr>
+<td>Allowance to a plain account</td>
+<td>An allowance to an address with no code</td>
+</tr>
+<tr>
+<td>Unlimited allowance</td>
+<td>Any allowance of 2^255 or more</td>
+</tr>
+<tr>
+<td>Unverified contracts run</td>
+<td>A contract in the call tree has no verified source</td>
+</tr>
+<tr>
+<td>A price feed is stale</td>
+<td>A price read during execution is older than 3 hours and the reading contract accepted it</td>
+</tr>
+<tr>
+<td>Gas limit higher than needed</td>
+<td>The limit is more than twice the gas used, so QIE bills for unused gas</td>
+</tr>
+</tbody></table>
+<h2 id="why-it-fails">Why it fails</h2><p><code>shadowfork_explain(tx, block)</code> and every failed simulation or replay walk the call tree to the frame where the failure started. They decode the revert data in this order:</p>
+<ol>
+<li><code>Error(string)</code></li>
+<li><code>Panic(uint256)</code>, with the meaning of the code</li>
+<li>A custom error from the contract&#39;s verified ABI on the QIE explorer</li>
+<li>The public signature database</li>
+</ol>
+<p>The reason is then matched against common patterns to suggest a fix: slippage, deadline, allowance, balance, access control, pause, out of gas, and QIE&#39;s invalid opcodes. Failures that a caller caught are listed separately.</p>
+<h2 id="sandwich-exposure">Sandwich exposure</h2><pre><code class="language-bash">npx shadowfork sandwich --from 0x…beef --to &lt;router&gt; --value 100000000000000000000 --data 0x7ff36ab5…
+</code></pre>
+<p>For a Uniswap-V2-style swap that starts from QIE, each attack size runs on a fresh fork:</p>
+<ol>
+<li>An attacker buys the same path first.</li>
+<li>Your swap runs and must still clear its own <code>amountOutMin</code>.</li>
+<li>The attacker sells back.</li>
+</ol>
+<p>The largest attack your swap survives is your exposure; the output you lose and the attacker&#39;s net are measured, not estimated. On a 100 QIE to QUSDC swap with <code>amountOutMin</code> 0, a front-run of 6,400 QIE took 33.8 percent of the output; with 5 percent slippage allowed, the most a sandwich could take was 2.8 percent. The reply suggests an <code>amountOutMin</code> 0.5 percent under the quote.</p>
+
+    <nav class="doc__pager" aria-label="Pages"><a href="simulate.html"><span class="t-label muted">Previous</span>Simulate and replay</a><a class="next" href="regression.html"><span class="t-label muted">Next</span>Upgrade regression</a></nav>
+  </main>
+  <aside class="docs__toc" aria-label="On this page"><p class="t-label muted">On this page</p><ul><li><a href="#transaction-preview">Transaction preview</a></li><li><a href="#why-it-fails">Why it fails</a></li><li><a href="#sandwich-exposure">Sandwich exposure</a></li></ul></aside>
+</div>
+<footer class="docs__foot"><div class="wrap"><span>&copy; 2026 Shadowfork · MIT licence</span><a href="/">Shadowfork home</a></div></footer>
+<script type="module" src="/assets/system.js"></script>
+<script type="module" src="/assets/motion/motion.js"></script>
+</body>
+</html>

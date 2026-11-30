@@ -5,8 +5,8 @@ import { marked } from "marked";
 
 const SRC = "docs/site";
 const OUT = "web/public/docs";
-const ORDER = ["index", "rpc", "simulate", "regression", "verification", "qie-rules", "cli", "hardhat", "architecture"];
-const GROUPS = [["Start", ["index", "rpc"]], ["Use", ["simulate", "regression", "cli", "hardhat"]], ["Reference", ["verification", "qie-rules", "architecture"]]];
+const ORDER = ["index", "rpc", "simulate", "preview", "regression", "verification", "qie-rules", "cli", "hardhat", "architecture"];
+const GROUPS = [["Start", ["index", "rpc"]], ["Use", ["simulate", "preview", "regression", "cli", "hardhat"]], ["Reference", ["verification", "qie-rules", "architecture"]]];
 
 const pages = Object.fromEntries(
   readdirSync(SRC).filter((f) => f.endsWith(".md")).map((f) => {
