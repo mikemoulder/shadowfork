@@ -38,6 +38,7 @@ These were determined by re-executing mainnet transactions and by running opcode
 | `TSTORE`/`TLOAD`/`MCOPY`/`BLOBBASEFEE` rejected | "invalid opcode: opcode 0x5c not defined" | Cancun off |
 | **No EIP-3860 initcode metering** | Two creation transactions differed by exactly 2 gas per initcode word with 3860 on, and matched with it off. A 50,000-byte initcode (over the 49,152 limit) is accepted | EIP-3860 off |
 | **No EIP-3651 warm coinbase** | `BALANCE(COINBASE)` costs 2,606 gas (cold), not 106 | EIP-3651 off |
+| **P256VERIFY at 0x100 (RIP-7212)** | Two passkey-wallet `handleOps` transactions diverged in the hourly verification (frame count 11 vs 13, ours reverted). The node's trace shows a 160-byte STATICCALL to 0x100 costing 3,450 and returning 1; the parent frames cost 2,500 more than a warm call | custom precompile at 3,450 gas, removed from the pre-warmed set (`qiePrecompiles`, `coldP256` in engine.ts) |
 | **Billed gas = max(gasUsed, gasLimit / 2)** | All 12 sampled recent transactions with limits above 2x usage were billed exactly half the limit | `qieCharged()`; the sender is debited the difference |
 | Top-level `gasUsed` in the node's callTracer is execution gas (no intrinsic, before refund) | Matches across every verified transaction | Same in our output |
 

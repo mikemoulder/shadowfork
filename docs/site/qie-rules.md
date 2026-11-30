@@ -14,6 +14,7 @@ Each rule below was measured on QIE mainnet (chain 1990). `npx shadowfork probe`
 | Initcode metering (EIP-3860) | no | two factory transactions were 2 gas per initcode word off with it on, and matched with it off; a 50,000-byte initcode is accepted |
 | Warm coinbase (EIP-3651) | no | `BALANCE(COINBASE)` costs 2,606 gas, the cold price |
 | TSTORE, TLOAD, MCOPY, BLOBBASEFEE | no | `invalid opcode: opcode 0x5c not defined` |
+| P256VERIFY precompile at `0x100` (RIP-7212) | yes, 3,450 gas, not pre-warmed | passkey wallets' ERC-4337 `handleOps` call it; the node charges 3,450 plus the cold account price (2,600) on first use. Found by the hourly verification on the Status page |
 
 Compile for QIE with `evmVersion: "shanghai"` or older. `npx shadowfork preflight artifact.json` checks a build.
 

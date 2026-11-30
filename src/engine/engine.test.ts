@@ -15,11 +15,15 @@ const rpc = new QieRpc(undefined, "fixture");
 const SWAP = "0xee6ee0b21282d54ded2103a8878d5b6f49bb2ca27a51018b9973471154196ce0";
 const CREATE = "0xf4e11f3f34c4e8dafa89cee34ab3744e81532845807af9667e55e725e0a20a4c";
 const QUSDC = "0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5";
+// ERC-4337 handleOps from a passkey wallet: needs QIE's P256VERIFY precompile at 0x100, priced
+// 3,450 gas and NOT pre-warmed. Without it the wallet falls back to a Solidity verifier and reverts.
+const PASSKEY = "0xe2f3a68ed5258453c3f142b5457b95071812f08bf00f20b5a5df7ddad33716d5";
 
 describe("engine: independent re-execution of recorded mainnet transactions", () => {
   for (const [name, hash] of [
     ["QIEDEX swap (router -> pair -> 2 tokens)", SWAP],
     ["factory deploying two contracts (CREATE inside CREATE)", CREATE],
+    ["passkey wallet user operation (P256VERIFY precompile at 0x100)", PASSKEY],
   ] as const) {
     it(`${name}: every frame matches the node's callTracer, and billed gas matches the receipt`, async () => {
       const ours = await replayTransaction(rpc, hash, { tracer: "callTracer", tracerConfig: { withLog: false } }, { seedFromNode: false });

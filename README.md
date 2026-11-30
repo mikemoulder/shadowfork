@@ -33,6 +33,7 @@ All of these were measured on mainnet, and the measurement is reproducible from 
 | Finding | How we know | Why it matters |
 |---|---|---|
 | **QIE's EVM is Paris + PUSH0, not Shanghai.** No EIP-3860 initcode metering, no EIP-3651 warm coinbase, no Cancun opcodes | Two factory transactions differed from our Shanghai replay by exactly 2 gas per initcode word and matched with 3860 off. `BALANCE(COINBASE)` costs 2,606 gas on the node (cold). A 50 kB initcode is accepted | Any simulator or gas estimator that assumes Shanghai is wrong on QIE. `npm test` includes the negative control |
+| **QIE ships a P256VERIFY precompile at `0x100`** (RIP-7212, 3,450 gas, not pre-warmed). It is not in QIE's docs | Shadowfork's hourly verification flagged two passkey-wallet `handleOps` transactions; the node's trace showed the call to `0x100`. With the precompile added both match frame for frame | Passkey and WebAuthn wallets work on QIE. A simulator without it reports their transactions as reverting |
 | **QIE bills `max(gasUsed, gasLimit / 2)`** | Every sampled recent transaction with headroom was billed exactly half its limit. The oracle updater pays for 1,250,000 gas to do about 132,000 gas of work | `shadowfork_simulate` returns the cheapest safe limit. See the gas audit below |
 | **The node's `prestateTracer` misreports the sender** (balance +gasLimit×feeCap, nonce −1) | Compared with `eth_getBalance` / `eth_getTransactionCount` at N−1 | Seeding a replay from it fails. Shadowfork corrects it |
 | `tracerConfig` must be a JSON string; `withLog` and `diffMode` are silently ignored; no `debug_traceCall`, `eth_simulateV1`, `eth_createAccessList` or WebSocket; `eth_getLogs` capped at 10,000 blocks | Live probes (`npx shadowfork probe`) | The endpoint fills every one of these gaps |
@@ -44,7 +45,7 @@ Engine internals, rules and verification: **[docs/engine.md](docs/engine.md)**.
 | Check | Result |
 |---|---|
 | Independent re-execution of recent mainnet transactions (`npx shadowfork verify`): every call frame's type, from, to, input, output, error, value and gasUsed, plus status, logs and billed gas | **40/40 transactions identical, 89 call frames** ([docs/verification/engine-lazy.json](docs/verification/engine-lazy.json)) |
-| Engine tests, offline, from recorded mainnet responses (`npm test`) | 27 passing, including a frame-by-frame match on a QIEDEX swap and a CREATE-in-CREATE factory, the Shanghai negative control, and the QUSDC regression cases |
+| Engine tests, offline, from recorded mainnet responses (`npm test`) | 28 passing, including a frame-by-frame match on a QIEDEX swap, a CREATE-in-CREATE factory and a passkey-wallet user operation, the Shanghai negative control, and the QUSDC regression cases |
 | Regression baseline fidelity (baseline replay == what happened on chain) | 25/25 on QUSDC history |
 | Contract tests (`npm run contracts:test`) | 15 passing |
 

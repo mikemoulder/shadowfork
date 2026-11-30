@@ -6,7 +6,7 @@
 //   simulate(calls, block)   several calls in sequence on one fork, with state overrides
 //
 // QIE-specific behaviour reproduced here (measured, see docs/engine.md):
-//   - Shanghai rules (no TSTORE/TLOAD/MCOPY), chain id 1990
+//   - Paris + PUSH0 rules (no TSTORE/TLOAD/MCOPY), chain id 1990, plus the RIP-7212 P256VERIFY precompile
 //   - fee charged on max(gasUsed, gasLimit * minGasMultiplier) where minGasMultiplier = 0.5
 //     (Ethermint feemarket); EthereumJS charges actual gas, so we correct balances after each tx
 
@@ -14,6 +14,7 @@ import { createBlock, type Block } from "@ethereumjs/block";
 import { createCustomCommon, Hardfork, Mainnet, type Common } from "@ethereumjs/common";
 import { createFeeMarket1559Tx, createLegacyTx, createTxFromRPC, type TypedTransaction } from "@ethereumjs/tx";
 import { Account, bytesToHex, createAddressFromString, hexToBytes, type Address } from "@ethereumjs/util";
+import { getActivePrecompiles, type CustomPrecompile, type PrecompileFunc, type PrecompileInput } from "@ethereumjs/evm";
 import { createVM, runTx, type VM } from "@ethereumjs/vm";
 import type { QieRpc, RawTx } from "../core/rpc.ts";
 import { ForkStateManager, hintKey, hintsFor, learnHints } from "./state.ts";
@@ -79,6 +80,42 @@ export function qieCommon(chainId = 1990): Common {
   return createCustomCommon({ chainId, name: "qie" }, Mainnet, { hardfork: Hardfork.Paris, eips: [3855] });
 }
 
+/**
+ * QIE ships the RIP-7212 P256VERIFY precompile at 0x100 (secp256r1, used by passkey wallets):
+ * 160-byte input (hash, r, s, x, y), 32-byte 1 on success, empty on failure, 3,450 gas.
+ * Measured on mainnet: a passkey wallet's validateUserOp STATICCALLs 0x100 and the node charges 3,450.
+ * EthereumJS implements the same check as EIP-7951 at 6,900 gas; we reuse it at QIE's price.
+ */
+const P256_ADDRESS = "0000000000000000000000000000000000000100";
+const P256_GAS = 3450n;
+let p256Impl: PrecompileFunc | undefined;
+function qiePrecompiles(): CustomPrecompile[] {
+  if (process.env.SHADOWFORK_EVM_RULES === "shanghai") return [];
+  p256Impl ??= getActivePrecompiles(createCustomCommon({ chainId: 1990, name: "qie" }, Mainnet, { hardfork: Hardfork.Paris, eips: [7951] })).get(P256_ADDRESS);
+  const impl = p256Impl!;
+  return [{
+    address: createAddressFromString("0x" + P256_ADDRESS),
+    function: (opts: PrecompileInput) => {
+      // Below QIE's price the built-in's own gas check (6,900) produces the standard out-of-gas result.
+      if (opts.gasLimit < P256_GAS) return impl(opts);
+      const r = impl({ ...opts, gasLimit: 1_000_000n }) as Awaited<ReturnType<PrecompileFunc>>;
+      return { returnValue: r.returnValue, executionGasUsed: P256_GAS };
+    },
+  }];
+}
+
+/**
+ * EthereumJS pre-warms every precompile address (EIP-2929). QIE does not pre-warm 0x100: the first
+ * call to P256VERIFY in a transaction pays the cold account price (2,600), measured on the same
+ * passkey transactions (2,500 gas short when warm). Undo the warming once runTx has applied it.
+ */
+function coldP256(vm: VM): VM {
+  vm.evm.events!.on("beforeMessage", (msg: { depth: number }) => {
+    if (msg.depth === 0) (vm.evm.journal as unknown as { alwaysWarmJournal: Map<string, Set<string>> }).alwaysWarmJournal.delete(P256_ADDRESS);
+  });
+  return vm;
+}
+
 export function qieCharged(gasUsed: bigint, gasLimit: bigint) {
   const floor = (gasLimit * MIN_GAS_MULTIPLIER.num) / MIN_GAS_MULTIPLIER.den;
   return gasUsed > floor ? gasUsed : floor;
@@ -97,7 +134,7 @@ export class Fork {
   ) {
     this.common = qieCommon(rpc.config.chainId);
     this.state = new ForkStateManager(rpc, baseBlock);
-    this.vmP = createVM({ common: this.common, stateManager: this.state });
+    this.vmP = createVM({ common: this.common, stateManager: this.state, evmOpts: { customPrecompiles: qiePrecompiles() } }).then(coldP256);
   }
 
   vm() {
